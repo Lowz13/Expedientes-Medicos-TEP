@@ -6,12 +6,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import jakarta.validation.Valid;
 import mx.unam.aragon.tsp.medisync.dtos.PacienteRequestDTO;
 import mx.unam.aragon.tsp.medisync.dtos.PacienteResponseDTO;
 import mx.unam.aragon.tsp.medisync.services.PacienteService;
 
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/pacientes")
 public class PacienteController {
@@ -50,7 +52,7 @@ public class PacienteController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<Void> eliminarPaciente(@PathVariable String id) {
         pacienteService.eliminarPaciente(id);
         return ResponseEntity.noContent().build();

@@ -6,12 +6,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import jakarta.validation.Valid;
 import mx.unam.aragon.tsp.medisync.dtos.MedicoRequestDTO;
 import mx.unam.aragon.tsp.medisync.dtos.MedicoResponseDTO;
 import mx.unam.aragon.tsp.medisync.services.MedicoService;
 
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/medicos")
 public class MedicoController {
@@ -22,6 +24,9 @@ public class MedicoController {
         this.medicoService = medicoService;
     }
 
+    /**
+     * Solo los administradores pueden crear médicos.
+     */
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<MedicoResponseDTO> crearMedico(@Valid @RequestBody MedicoRequestDTO request) {
