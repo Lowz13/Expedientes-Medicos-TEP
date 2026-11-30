@@ -14,14 +14,18 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import mx.unam.aragon.tsp.medisync.models.Usuario;
+import mx.unam.aragon.tsp.medisync.repositories.UsuarioRepository;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final UsuarioRepository usuarioRepository;
 
-    public JwtAuthenticationFilter(JwtUtil jwtUtil) {
+    public JwtAuthenticationFilter(JwtUtil jwtUtil, UsuarioRepository usuarioRepository) {
         this.jwtUtil = jwtUtil;
+        this.usuarioRepository = usuarioRepository;
     }
 
     @Override
@@ -39,14 +43,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String usuarioId = claims.getSubject();
                 String rol = claims.get("rol", String.class);
 
-                // Prefijo ROLE_ obligatorio para que @PreAuthorize("hasRole('ADMIN')") funcione
-                List<SimpleGrantedAuthority> authorities =
-                        List.of(new SimpleGrantedAuthority("ROLE_" + rol));
+                boolean usuarioActivo = usuarioRepository.findById(usuarioId)
+                        .map(Usuario::isActivo)
+                        .orElse(false);
 
-                UsernamePasswordAuthenticationToken auth =
-                        new UsernamePasswordAuthenticationToken(usuarioId, null, authorities);
+                if (usuarioActivo && rol != null) {
+                    List<SimpleGrantedAuthority> authorities =
+                            List.of(new SimpleGrantedAuthority("ROLE_" + rol));
 
-                SecurityContextHolder.getContext().setAuthentication(auth);
+                    UsernamePasswordAuthenticationToken auth =
+                            new UsernamePasswordAuthenticationToken(usuarioId, null, authorities);
+
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                }
             }
         }
 

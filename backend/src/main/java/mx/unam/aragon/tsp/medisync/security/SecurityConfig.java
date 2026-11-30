@@ -4,6 +4,8 @@ import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -34,12 +36,48 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint((request, response, authException) ->
-                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "No autenticado o token inválido")
-                )
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    response.getWriter().write("{\"error\":\"No autenticado o token inválido\",\"status\":401}");
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    response.getWriter().write("{\"error\":\"Acceso denegado: no cuentas con los permisos necesarios\",\"status\":403}");
+                })
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/**").permitAll()
+                // Autenticación y documentación Swagger públicas
+                .requestMatchers(
+                    "/api/auth/**",
+                    "/v3/api-docs/**",
+                    "/swagger-ui/**",
+                    "/swagger-ui.html",
+                    "/webjars/**"
+                ).permitAll()
+
+                // Usuarios: exclusivo ADMIN
+                .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
+
+                // Médicos: lectura ADMIN y RECEPCIONISTA; escritura exclusivo ADMIN
+                .requestMatchers(HttpMethod.GET, "/api/medicos/**").hasAnyRole("ADMIN", "RECEPCIONISTA")
+                .requestMatchers("/api/medicos/**").hasRole("ADMIN")
+
+                // Pacientes: lectura todos los roles internos; escritura ADMIN y RECEPCIONISTA
+                .requestMatchers(HttpMethod.GET, "/api/pacientes/**").hasAnyRole("ADMIN", "RECEPCIONISTA", "MEDICO")
+                .requestMatchers("/api/pacientes/**").hasAnyRole("ADMIN", "RECEPCIONISTA")
+
+                // Citas: lectura todos los roles internos; registro y cancelación ADMIN y RECEPCIONISTA
+                .requestMatchers(HttpMethod.GET, "/api/citas/**").hasAnyRole("ADMIN", "RECEPCIONISTA", "MEDICO")
+                .requestMatchers("/api/citas/**").hasAnyRole("ADMIN", "RECEPCIONISTA")
+
+                // Consultas y reportes PDF: exclusivo MEDICO
+                .requestMatchers("/api/consultas/**").hasRole("MEDICO")
+
+                // Archivos clínicos: ADMIN y MEDICO
+                .requestMatchers("/api/archivos/**").hasAnyRole("ADMIN", "MEDICO")
+
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

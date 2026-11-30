@@ -53,6 +53,8 @@ public class JwtUtil {
             extraerClaims(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
+            System.out.println(">>> ERROR VALIDANDO JWT: " + e.getMessage());
+            e.printStackTrace();
             return false;
         }
     }
