@@ -8,6 +8,7 @@ import ProtectedRoute from '../auth/ProtectedRoute'
 import Citas from '../pages/recepcion/Citas'
 import Agenda from '../pages/medico/Agenda'
 import Pacientes from '../pages/recepcion/Pacientes'
+import Medicos from '../pages/admin/Medicos'
 
 function AppRoutes() {
   return (
@@ -41,7 +42,7 @@ function AppRoutes() {
           }>
             <Route
               path="medicos"
-              element={<PendingPage title="Médicos" />}
+              element={<Medicos />}
             />
           </Route>
 
