@@ -5,9 +5,9 @@ import NotFound from '../pages/NotFound'
 import Login from '../pages/Login'
 import PendingPage from '../pages/PendingPage'
 import ProtectedRoute from '../auth/ProtectedRoute'
-
 import Citas from '../pages/recepcion/Citas'
 import Agenda from '../pages/medico/Agenda'
+import Pacientes from '../pages/recepcion/Pacientes'
 
 function AppRoutes() {
   return (
@@ -28,7 +28,7 @@ function AppRoutes() {
           }>
             <Route
               path="pacientes"
-              element={<PendingPage title="Pacientes" />}
+              element={<Pacientes />}
             />
             <Route path="citas" element={<Citas />} />
           </Route>
