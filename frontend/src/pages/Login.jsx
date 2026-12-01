@@ -26,7 +26,8 @@ function Login() {
       const sesionValida = iniciarSesionLocal(datos)
 
       if(!sesionValida) {
-        console.error('El token recibido es inválido o está vencido')
+        setPassword('')
+        setError('La sesión recibida no es válida o ha vencido.')
         return
       }
 
