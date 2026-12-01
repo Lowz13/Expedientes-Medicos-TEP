@@ -56,6 +56,17 @@
   line-height: 1.6;
 }
 
+
+.medisync-login__form .medisync-login__error {
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-control);
+  background-color: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 @media (max-width: 768px) {
   .medisync-login {
     grid-template-columns: 1fr;

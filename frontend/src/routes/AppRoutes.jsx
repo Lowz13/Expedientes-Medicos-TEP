@@ -4,49 +4,74 @@ import Dashboard from '../pages/Dashboard'
 import NotFound from '../pages/NotFound'
 import Login from '../pages/Login'
 import PendingPage from '../pages/PendingPage'
+import ProtectedRoute from '../auth/ProtectedRoute'
 
-// 1. Importamos nuestras pantallas reales
 import Citas from '../pages/recepcion/Citas'
 import Agenda from '../pages/medico/Agenda'
 
 function AppRoutes() {
   return (
     <Routes>
+      {/* Ruta pública */}
       <Route path="/login" element={<Login />} />
 
-      <Route element={<MainLayout />}>
-        <Route index element={<Dashboard />} />
+      {/* Todas las rutas internas requieren sesión */}
+      <Route element={<ProtectedRoute />}>
+        <Route element={<MainLayout />}>
+          <Route index element={<Dashboard />} />
 
-        <Route
-          path="pacientes"
-          element={<PendingPage title="Pacientes" />}
-        />
+          {/* Pacientes: los tres roles */}
+          <Route element={
+            <ProtectedRoute
+              rolesPermitidos={['ADMIN', 'RECEPCIONISTA', 'MEDICO']}
+            />
+          }>
+            <Route
+              path="pacientes"
+              element={<PendingPage title="Pacientes" />}
+            />
+            <Route path="citas" element={<Citas />} />
+          </Route>
 
-        <Route
-          path="medicos"
-          element={<PendingPage title="Médicos" />}
-        />
+          {/* Médicos: administración y recepción */}
+          <Route element={
+            <ProtectedRoute
+              rolesPermitidos={['ADMIN', 'RECEPCIONISTA']}
+            />
+          }>
+            <Route
+              path="medicos"
+              element={<PendingPage title="Médicos" />}
+            />
+          </Route>
 
-        {/* 2. Reemplazamos PendingPage por nuestros componentes */}
-        <Route path="citas" element={<Citas />} />
-        <Route path="agenda" element={<Agenda />} />
+          {/* Módulos del médico */}
+          <Route element={
+            <ProtectedRoute rolesPermitidos={['MEDICO']} />
+          }>
+            <Route path="agenda" element={<Agenda />} />
+            <Route
+              path="historial"
+              element={<PendingPage title="Historial clínico" />}
+            />
+            <Route
+              path="consultas"
+              element={<PendingPage title="Consultas" />}
+            />
+          </Route>
 
-        <Route
-          path="historial"
-          element={<PendingPage title="Historial clínico" />}
-        />
+          {/* Administración de usuarios */}
+          <Route element={
+            <ProtectedRoute rolesPermitidos={['ADMIN']} />
+          }>
+            <Route
+              path="usuarios"
+              element={<PendingPage title="Gestión de usuarios" />}
+            />
+          </Route>
 
-        <Route
-          path="consultas"
-          element={<PendingPage title="Consultas" />}
-        />
-
-        <Route
-          path="usuarios"
-          element={<PendingPage title="Gestión de usuarios" />}
-        />
-
-        <Route path="*" element={<NotFound />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
       </Route>
     </Routes>
   )
