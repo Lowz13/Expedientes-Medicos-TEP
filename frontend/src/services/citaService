@@ -1,0 +1,29 @@
+import axios from 'axios'
+
+const api = axios.create({
+  baseURL: 'http://localhost:8080/api',
+})
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token')
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+export async function getCitas(medicoId = '') {
+  const url = medicoId ? `/citas?medicoId=${medicoId}` : '/citas'
+  const response = await api.get(url)
+  return response.data
+}
+
+export async function crearCita(citaData) {
+  const response = await api.post('/citas', citaData)
+  return response.data
+}
+
+export async function cancelarCita(id) {
+  const response = await api.put(`/citas/${id}/cancelar`)
+  return response.data
+}

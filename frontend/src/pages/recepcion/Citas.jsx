@@ -1,66 +1,94 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Table from '../../components/Table'
 import CitaForm from '../../components/CitaForm'
 import Input from '../../components/Input'
 import Button from '../../components/Button'
-
-const citasIniciales = [
-  { id: '1', pacienteId: 'P-001', pacienteNombre: 'Ana López', medicoId: 'M-001', medicoNombre: 'Dr. Martínez', fechaHora: '2026-11-14T09:00', estado: 'PROGRAMADA' },
-  { id: '2', pacienteId: 'P-002', pacienteNombre: 'Carlos Pérez', medicoId: 'M-002', medicoNombre: 'Dra. García', fechaHora: '2026-11-14T10:30', estado: 'PROGRAMADA' },
-]
+import { getCitas, crearCita, cancelarCita } from '../../services/citaService'
 
 function Citas() {
-  const [citas, setCitas] = useState(citasIniciales)
+  const [citas, setCitas] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [errorGlobal, setErrorGlobal] = useState('')
+  
   const [fecha, setFecha] = useState('')
   const [medico, setMedico] = useState('')
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
 
-  // Filtros sobre el estado (Punto 4)
+  const cargarCitas = async () => {
+    setCargando(true)
+    setErrorGlobal('')
+    try {
+      const data = await getCitas()
+      setCitas(data)
+    } catch (err) {
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        setErrorGlobal('No tienes autorización para ver las citas.')
+      } else {
+        setErrorGlobal('Error al cargar las citas. ¿El backend está encendido?')
+      }
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  useEffect(() => {
+    cargarCitas()
+  }, [])
+
   const citasFiltradas = citas.filter((cita) => {
     const cumpleFecha = !fecha || cita.fechaHora.startsWith(fecha)
-    const cumpleMedico = !medico || cita.medicoNombre.toLowerCase().includes(medico.toLowerCase())
+    const nombreMedico = cita.medico?.nombre || cita.medicoId || ''
+    const cumpleMedico = !medico || nombreMedico.toLowerCase().includes(medico.toLowerCase())
     return cumpleFecha && cumpleMedico
   })
 
-  const handleGuardarCita = (nuevaCita) => {
-    // Validación de conflicto: ignorar las citas CANCELADAS (Punto 6)
-    const hayConflicto = citas.some(
-      (cita) =>
-        cita.medicoId === nuevaCita.medicoId &&
-        cita.fechaHora === nuevaCita.fechaHora &&
-        cita.estado !== 'CANCELADA'
-    )
-
-    if (hayConflicto) {
+  const handleGuardarCita = async (nuevaCita) => {
+    try {
+      await crearCita(nuevaCita)
+      await cargarCitas()
+      setMostrarFormulario(false)
+      return true
+    } catch (err) {
+      if (err.response?.status === 409) {
+        alert(err.response?.data?.message || 'Conflicto: El médico ya tiene una cita en ese horario.')
+        return false
+      }
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        alert('No tienes permiso para registrar citas.')
+      } else {
+        alert('Error al registrar la cita. Revisa los datos.')
+      }
       return false
     }
-
-    const citaConId = {
-      ...nuevaCita,
-      id: Date.now().toString(),
-      pacienteNombre: `Paciente ${nuevaCita.pacienteId}`,
-      medicoNombre: `Médico ${nuevaCita.medicoId}`,
-      estado: 'PROGRAMADA', // Estado inicial exacto del backend (Punto 5)
-    }
-
-    setCitas([...citas, citaConId])
-    setMostrarFormulario(false)
-    return true
   }
 
-  const handleCancelarCita = (id) => {
-    const confirmar = window.confirm('¿Estás seguro de que deseas cancelar esta cita?')
-    if (confirmar) {
-      setCitas(citas.map((cita) => 
-        cita.id === id ? { ...cita, estado: 'CANCELADA' } : cita
-      ))
+  const handleCancelarCita = async (id) => {
+    if (!window.confirm('¿Estás seguro de que deseas cancelar esta cita?')) return
+
+    try {
+      await cancelarCita(id)
+      await cargarCitas()
+    } catch (err) {
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        alert('No tienes permiso para cancelar esta cita.')
+      } else {
+        alert('Error al cancelar la cita.')
+      }
     }
   }
 
   const columnas = [
     { key: 'fechaHora', label: 'Fecha y Hora' },
-    { key: 'pacienteNombre', label: 'Paciente' },
-    { key: 'medicoNombre', label: 'Médico' },
+    { 
+      key: 'paciente', 
+      label: 'Paciente',
+      render: (_, cita) => cita.paciente?.nombre || cita.pacienteId
+    },
+    { 
+      key: 'medico', 
+      label: 'Médico',
+      render: (_, cita) => cita.medico?.nombre || cita.medicoId
+    },
     { 
       key: 'estado', 
       label: 'Estado',
@@ -71,7 +99,6 @@ function Citas() {
       label: 'Acciones',
       render: (_, cita) => (
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          {/* Solo se pueden cancelar las PROGRAMADAS (Punto 7) */}
           {cita.estado === 'PROGRAMADA' && (
             <Button variant="secondary" onClick={() => handleCancelarCita(cita.id)}>
               Cancelar
@@ -97,7 +124,7 @@ function Citas() {
             id="filtroMedico"
             label="Filtrar por médico"
             type="text"
-            placeholder="Ej. Dr. Martínez"
+            placeholder="Nombre del médico"
             value={medico}
             onChange={(e) => setMedico(e.target.value)}
           />
@@ -107,6 +134,8 @@ function Citas() {
         </Button>
       </div>
 
+      {errorGlobal && <p style={{ color: 'var(--color-error)', fontWeight: 'bold' }}>{errorGlobal}</p>}
+
       {mostrarFormulario && (
         <CitaForm 
           onGuardar={handleGuardarCita} 
@@ -114,11 +143,15 @@ function Citas() {
         />
       )}
 
-      <Table
-        columns={columnas}
-        data={citasFiltradas}
-        emptyMessage="No hay citas para los filtros seleccionados"
-      />
+      {cargando ? (
+        <p>Cargando citas...</p>
+      ) : (
+        <Table
+          columns={columnas}
+          data={citasFiltradas}
+          emptyMessage="No hay citas registradas"
+        />
+      )}
     </>
   )
 }
