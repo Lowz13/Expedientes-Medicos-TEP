@@ -5,9 +5,19 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`
+  // 1. Leer de sessionStorage y del nombre correcto (Punto 1)
+  const sesionGuardada = sessionStorage.getItem('medisync_sesion')
+  
+  if (sesionGuardada) {
+    try {
+      const sesion = JSON.parse(sesionGuardada)
+      // Asumimos que el token viene dentro del objeto sesión (revisa si es sesion.token o sesion.jwt)
+      if (sesion.token) {
+        config.headers.Authorization = `Bearer ${sesion.token}`
+      }
+    } catch (e) {
+      console.error('Error al leer la sesión', e)
+    }
   }
   return config
 })
@@ -24,6 +34,7 @@ export async function crearCita(citaData) {
 }
 
 export async function cancelarCita(id) {
-  const response = await api.put(`/citas/${id}/cancelar`)
+  // 2. Cambiamos PUT por PATCH (Punto 2)
+  const response = await api.patch(`/citas/${id}/cancelar`)
   return response.data
 }

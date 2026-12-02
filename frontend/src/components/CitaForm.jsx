@@ -7,27 +7,31 @@ function CitaForm({ onGuardar, onCancelar }) {
   const [medicoId, setMedicoId] = useState('')
   const [fechaHora, setFechaHora] = useState('')
   const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false) // Nuevo estado
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     
-    // Validar espacios en blanco (Punto 9)
     if (!pacienteId.trim() || !medicoId.trim() || !fechaHora) {
-      setError('Todos los campos son obligatorios y no pueden contener solo espacios.')
+      setError('Todos los campos son obligatorios.')
       return
     }
 
-    const exito = onGuardar({ pacienteId, medicoId, fechaHora })
+    setGuardando(true)
+    setError('')
+
+    // Esperamos a que el padre confirme si se guardó (Punto 3)
+    const exito = await onGuardar({ pacienteId, medicoId, fechaHora })
     
     if (!exito) {
-      setError('Conflicto de horario: Ya existe una cita activa para este médico en esa fecha y hora.')
-      // Mantenemos los datos en el formulario para que el usuario cambie solo la hora
+      setError('Conflicto de horario o error al guardar la cita.')
     } else {
       setPacienteId('')
       setMedicoId('')
       setFechaHora('')
-      setError('')
     }
+    
+    setGuardando(false)
   }
 
   return (
@@ -38,35 +42,17 @@ function CitaForm({ onGuardar, onCancelar }) {
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
         
-        <Input 
-          id="pacienteId"
-          label="ID Paciente"
-          type="text" 
-          value={pacienteId} 
-          onChange={(e) => setPacienteId(e.target.value)} 
-          placeholder="Ej. P-001"
-        />
-
-        <Input 
-          id="medicoId"
-          label="ID Médico"
-          type="text" 
-          value={medicoId} 
-          onChange={(e) => setMedicoId(e.target.value)} 
-          placeholder="Ej. M-001"
-        />
-
-        <Input 
-          id="fechaHora"
-          label="Fecha y Hora"
-          type="datetime-local" 
-          value={fechaHora} 
-          onChange={(e) => setFechaHora(e.target.value)} 
-        />
+        <Input id="pacienteId" label="ID Paciente" type="text" value={pacienteId} onChange={(e) => setPacienteId(e.target.value)} placeholder="Ej. P-001" />
+        <Input id="medicoId" label="ID Médico" type="text" value={medicoId} onChange={(e) => setMedicoId(e.target.value)} placeholder="Ej. M-001" />
+        <Input id="fechaHora" label="Fecha y Hora" type="datetime-local" value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} />
 
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-          <Button type="submit">Guardar</Button>
-          <Button variant="secondary" onClick={onCancelar}>Cerrar</Button>
+          <Button type="submit" disabled={guardando}>
+            {guardando ? 'Guardando...' : 'Guardar'}
+          </Button>
+          <Button variant="secondary" onClick={onCancelar} disabled={guardando}>
+            Cerrar
+          </Button>
         </div>
 
       </form>
