@@ -10,6 +10,7 @@ import Agenda from '../pages/medico/Agenda'
 import Pacientes from '../pages/recepcion/Pacientes'
 import Medicos from '../pages/admin/Medicos'
 import Historial from '../pages/medico/Historial'
+import NuevaConsulta from '../pages/medico/NuevaConsulta'
 
 function AppRoutes() {
   return (
@@ -56,10 +57,10 @@ function AppRoutes() {
                path="historial" 
                element={<Historial />} 
             />
-            <Route
-              path="consultas"
-              element={<PendingPage title="Consultas" />}
-            />
+              <Route 
+               path="consultas" 
+               element={<NuevaConsulta />} 
+              />
           </Route>
 
           {/* Administración de usuarios */}

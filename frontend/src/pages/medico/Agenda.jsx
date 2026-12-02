@@ -1,33 +1,49 @@
+import { useState, useEffect } from 'react'
 import Table from '../../components/Table'
-
-// Datos mock ajustados a los estados del backend
-const agendaMock = [
-  { id: '1', fechaHora: '2026-11-14T09:00', pacienteNombre: 'Ana López', motivo: 'Consulta general', estado: 'PROGRAMADA' },
-  { id: '3', fechaHora: '2026-11-15T11:00', pacienteNombre: 'María Solís', motivo: 'Revisión', estado: 'PROGRAMADA' },
-]
-
-const columnas = [
-  { key: 'fechaHora', label: 'Fecha y Hora' },
-  { key: 'pacienteNombre', label: 'Paciente' },
-  { key: 'motivo', label: 'Motivo consulta' },
-  { 
-    key: 'estado', 
-    label: 'Estado',
-    render: (estado) => estado.charAt(0) + estado.slice(1).toLowerCase()
-  },
-]
+import { getCitas } from '../../services/citaService'
 
 function Agenda() {
+  const [citas, setCitas] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const cargarAgenda = async () => {
+      setCargando(true)
+      setError('')
+      try {
+        // Punto 4: Filtramos por el ID del médico logueado
+        // Aquí deberíamos leer la sesión real. Por ahora, simulamos el ID del médico actual:
+        const sesion = JSON.parse(sessionStorage.getItem('medisync_sesion') || '{}')
+        const medicoId = sesion.usuarioId || 'M-001' // Ajusta 'usuarioId' según cómo lo guarde FA-04
+        
+        const data = await getCitas(medicoId)
+        setCitas(data)
+      } catch (err) {
+        if (err.response?.status === 401 || err.response?.status === 403) {
+          setError('No tienes autorización para ver tu agenda.')
+        } else {
+          setError('Error al cargar la agenda.')
+        }
+      } finally {
+        setCargando(false)
+      }
+    }
+    cargarAgenda()
+  }, [])
+
+  const columnas = [
+    { key: 'fechaHora', label: 'Fecha y Hora' },
+    { key: 'paciente', label: 'Paciente', render: (_, cita) => cita.paciente?.nombre || cita.pacienteId },
+    { key: 'motivo', label: 'Motivo consulta' },
+    { key: 'estado', label: 'Estado', render: (estado) => estado.charAt(0) + estado.slice(1).toLowerCase() },
+  ]
+
   return (
     <>
       <h2>Agenda del día</h2>
-
-      <Table
-        columns={columnas}
-        data={agendaMock}
-        emptyMessage="No tienes citas programadas"
-      />
-
+      {error && <p style={{ color: 'var(--color-error)' }}>{error}</p>}
+      {cargando ? <p>Cargando agenda...</p> : <Table columns={columnas} data={citas} emptyMessage="No tienes citas programadas" />}
       <p style={{ marginTop: '1rem', color: 'var(--color-muted)', fontStyle: 'italic' }}>
         Esta vista es de solo lectura. Para modificar tu agenda, contacta a recepción.
       </p>
