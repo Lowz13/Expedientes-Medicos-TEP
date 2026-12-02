@@ -9,6 +9,7 @@ import Citas from '../pages/recepcion/Citas'
 import Agenda from '../pages/medico/Agenda'
 import Pacientes from '../pages/recepcion/Pacientes'
 import Medicos from '../pages/admin/Medicos'
+import Historial from '../pages/medico/Historial'
 
 function AppRoutes() {
   return (
@@ -51,9 +52,9 @@ function AppRoutes() {
             <ProtectedRoute rolesPermitidos={['MEDICO']} />
           }>
             <Route path="agenda" element={<Agenda />} />
-            <Route
-              path="historial"
-              element={<PendingPage title="Historial clínico" />}
+             <Route
+               path="historial" 
+               element={<Historial />} 
             />
             <Route
               path="consultas"
