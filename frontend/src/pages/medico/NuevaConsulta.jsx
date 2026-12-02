@@ -2,20 +2,17 @@ import { useState } from 'react'
 import ConsultaForm from '../../components/ConsultaForm'
 
 function NuevaConsulta() {
-  // Simulamos que ya hay un paciente seleccionado (En la vida real, vendría de la ruta o de un selector)
+  // Simulamos que ya hay un paciente seleccionado
   const [pacienteSeleccionado] = useState({ id: 'P-001', nombre: 'Ana López' })
   const [mensajeExito, setMensajeExito] = useState('')
 
   const handleGuardarConsulta = (datosConsulta) => {
     console.log('Datos de la consulta a enviar al backend:', datosConsulta)
     
-    // Simulamos una respuesta exitosa
     setMensajeExito('Consulta registrada correctamente.')
-    
-    // Ocultamos el mensaje después de 3 segundos
     setTimeout(() => setMensajeExito(''), 3000)
     
-    return true // Le avisamos al formulario que todo salió bien
+    return true 
   }
 
   return (

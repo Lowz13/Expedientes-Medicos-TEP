@@ -17,7 +17,6 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
       return
     }
 
-    // Enviamos los datos al componente padre (NuevaConsulta.jsx)
     const exito = onGuardar({ 
       pacienteId, 
       diagnostico, 
