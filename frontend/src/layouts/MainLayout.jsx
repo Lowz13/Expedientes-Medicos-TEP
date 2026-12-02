@@ -1,6 +1,7 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Sidebar from '../components/Sidebar'
 import Header from '../components/Header'
+import { useAuth } from '../auth/useAuth'
 import '../styles/layout.css'
 
 const pageTitles = {
@@ -14,12 +15,13 @@ const pageTitles = {
   '/usuarios': 'Gestión de usuarios',
 }
 
-function MainLayout({
-  role = 'RECEPCIONISTA',
-  userName = 'Usuario de prueba',
-}) {
+function MainLayout(){
   const location = useLocation()
   const navigate = useNavigate()
+  const { sesion } = useAuth()
+
+  const role = sesion.rol
+  const userName = sesion.nombre
 
   const title = pageTitles[location.pathname] || 'Página no encontrada'
 

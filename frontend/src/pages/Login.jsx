@@ -1,14 +1,53 @@
 import { useState } from 'react'
 import Input from '../components/Input'
 import Button from '../components/Button'
+import { iniciarSesion } from '../services/authService'
 import './Login.css'
+import { useAuth } from '../auth/useAuth'
+import { useNavigate } from 'react-router-dom'
 
 function Login() {
   const [identificador, setIdentificador] = useState('')
   const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [cargando, setCargando] = useState(false)
+  const { iniciarSesionLocal } = useAuth()
+  const navigate = useNavigate()
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
+
+    setError('')
+    setCargando(true)
+
+    try {
+      const datos = await iniciarSesion(identificador, password)
+
+      const sesionValida = iniciarSesionLocal(datos)
+
+      if(!sesionValida) {
+        setPassword('')
+        setError('La sesión recibida no es válida o ha vencido.')
+        return
+      }
+
+      navigate('/', { replace: true })
+    } catch (error) {
+      setPassword('')
+      const estado = error.response?.status
+
+      if (estado === 401) {
+        setError('Usuario o contraseña incorrectos.')
+      } else if (estado === 403) {
+        setError('Tu cuenta está desactivada o no tienes permiso para ingresar.')
+      } else if (!error.response) {
+        setError('No se pudo conectar con el servidor. Inténtalo más tarde.')
+      } else {
+        setError('Ocurrió un error al iniciar sesión. Inténtalo nuevamente.')
+      }
+    } finally {
+      setCargando(false)
+    }
   }
 
   return (
@@ -49,8 +88,14 @@ function Login() {
             required
           />
 
-          <Button type="submit">
-            Iniciar sesión
+          {error && (
+            <p className="medisync-login__error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <Button type="submit" disabled={cargando}>
+            {cargando ? 'Iniciando sesión...' : 'Iniciar sesión'}
           </Button>
         </form>
       </section>
