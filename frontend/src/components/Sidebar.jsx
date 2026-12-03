@@ -11,6 +11,7 @@ const menuItems = {
   RECEPCIONISTA: [
     { label: 'Panel principal', path: '/' },
     { label: 'Pacientes', path: '/pacientes' },
+    { label: 'Médicos', path: '/medicos' },
     { label: 'Citas', path: '/citas' },
   ],
   MEDICO: [

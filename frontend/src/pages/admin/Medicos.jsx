@@ -1,56 +1,86 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Table from '../../components/Table'
 import Input from '../../components/Input'
 import Button from '../../components/Button'
 import MedicoForm from '../../components/MedicoForm'
 import { useAuth } from '../../auth/useAuth'
+import {
+  listarMedicos,
+  crearMedico,
+  actualizarMedico,
+} from '../../services/medicoService'
 
-const medicosIniciales = [
-  {
-    id: 'demo-medico-1',
-    nombre: 'Carlos',
-    apellidoPaterno: 'Ramírez',
-    apellidoMaterno: 'López',
-    telefono: '5512345678',
-    especialidad: 'Medicina general',
-    cedulaProfesional: '12345678',
-    username: 'carlos.ramirez',
-    correo: 'carlos@example.com',
-    horarios: [
-      'Lunes 09:00-14:00',
-      'Miércoles 09:00-14:00',
-    ],
-    activo: true,
-  },
-  {
-    id: 'demo-medico-2',
-    nombre: 'Laura',
-    apellidoPaterno: 'García',
-    apellidoMaterno: 'Martínez',
-    telefono: '5587654321',
-    especialidad: 'Pediatría',
-    cedulaProfesional: '87654321',
-    username: 'laura.garcia',
-    correo: 'laura@example.com',
-    horarios: [
-      'Martes 10:00-15:00',
-      'Jueves 10:00-15:00',
-    ],
-    activo: true,
-  },
-]
+function obtenerMensajeError(error) {
+  const estado = error.response?.status
+
+  if (estado === 401) {
+    return 'La sesión expiró o no es válida. Inicia sesión nuevamente.'
+  }
+
+  if (estado === 403) {
+    return 'No tienes permisos para realizar esta operación.'
+  }
+
+  if (estado === 400) {
+    return 'Los datos enviados no son válidos. Revisa el formulario.'
+  }
+
+  if (estado === 409) {
+    return 'El nombre de usuario, correo o cédula profesional ya está registrado.'
+  }
+
+  if (!error.response) {
+    return 'No fue posible conectar con el servidor. Verifica que Spring Boot esté encendido.'
+  }
+
+  return 'Ocurrió un error al procesar la solicitud.'
+}
 
 function Medicos() {
   const { sesion } = useAuth()
-
   const esAdmin = sesion?.rol === 'ADMIN'
 
-  const [medicos, setMedicos] = useState(medicosIniciales)
+  const [medicos, setMedicos] = useState([])
   const [busqueda, setBusqueda] = useState('')
+  const [cargando, setCargando] = useState(true)
+  const [guardando, setGuardando] = useState(false)
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [medicoEditando, setMedicoEditando] = useState(null)
   const [mensaje, setMensaje] = useState('')
+  const [error, setError] = useState('')
 
+  useEffect(() => {
+    let activo = true
+
+    async function cargarMedicos() {
+      setCargando(true)
+      setError('')
+
+      try {
+        const datos = await listarMedicos()
+
+        if (activo) {
+          setMedicos(datos)
+        }
+      } catch (err) {
+        if (activo) {
+          setError(obtenerMensajeError(err))
+        }
+      } finally {
+        if (activo) {
+          setCargando(false)
+        }
+      }
+    }
+
+    cargarMedicos()
+
+    return () => {
+      activo = false
+    }
+  }, [])
+
+  // Conservamos la búsqueda flexible de FA-06.
   const medicosFiltrados = medicos.filter((medico) => {
     const texto = [
       medico.nombre,
@@ -60,6 +90,7 @@ function Medicos() {
       medico.cedulaProfesional,
       medico.username,
     ]
+      .filter(Boolean)
       .join(' ')
       .toLowerCase()
 
@@ -67,59 +98,80 @@ function Medicos() {
   })
 
   function abrirRegistro() {
-    if (!esAdmin) return
+    if (!esAdmin || guardando) return
 
     setMedicoEditando(null)
     setMostrarFormulario(true)
     setMensaje('')
+    setError('')
   }
 
   function abrirEdicion(medico) {
-    if (!esAdmin) return
+    if (!esAdmin || guardando) return
 
     setMedicoEditando(medico)
     setMostrarFormulario(true)
     setMensaje('')
+    setError('')
   }
 
   function cerrarFormulario() {
+    if (guardando) return
+
     setMostrarFormulario(false)
     setMedicoEditando(null)
   }
 
-  function guardarMedico(datos) {
-    if (!esAdmin) return
+  async function guardarMedico(datos) {
+    if (!esAdmin || guardando) return
 
-    // La contraseña nunca se conserva en los datos de la tabla.
-    const { password, ...datosPublicos } = datos
-    void password
+    setGuardando(true)
+    setMensaje('')
+    setError('')
 
-    if (medicoEditando) {
-      setMedicos((anteriores) =>
-        anteriores.map((medico) =>
-          medico.id === medicoEditando.id
-            ? { ...medico, ...datosPublicos }
-            : medico
+    try {
+      if (medicoEditando) {
+        // Si no se proporciona una nueva contraseña,
+        // el backend conserva la contraseña actual.
+        const datosActualizados = {
+          ...datos,
+          password: datos.password || null,
+        }
+
+        const actualizado = await actualizarMedico(
+          medicoEditando.id,
+          datosActualizados
         )
-      )
 
-      setMensaje('Médico actualizado en la demostración.')
-    } else {
-      const nuevoMedico = {
-        ...datosPublicos,
-        id: `demo-medico-${crypto.randomUUID()}`,
-        activo: true,
+        setMedicos((anteriores) =>
+          anteriores.map((medico) =>
+            medico.id === actualizado.id
+              ? actualizado
+              : medico
+          )
+        )
+
+        setMensaje('Médico actualizado correctamente.')
+      } else {
+        // La contraseña se envía directamente al backend.
+        // No se almacena en el listado de médicos de React.
+        const creado = await crearMedico(datos)
+
+        setMedicos((anteriores) => [
+          ...anteriores,
+          creado,
+        ])
+
+        setMensaje('Médico registrado correctamente.')
       }
 
-      setMedicos((anteriores) => [
-        ...anteriores,
-        nuevoMedico,
-      ])
-
-      setMensaje('Médico registrado en la demostración.')
+      setMostrarFormulario(false)
+      setMedicoEditando(null)
+    } catch (err) {
+      setError(obtenerMensajeError(err))
+    } finally {
+      setGuardando(false)
     }
-
-    cerrarFormulario()
   }
 
   const columnas = [
@@ -168,6 +220,7 @@ function Medicos() {
               <Button
                 variant="secondary"
                 onClick={() => abrirEdicion(medico)}
+                disabled={guardando}
               >
                 Editar
               </Button>
@@ -207,46 +260,59 @@ function Medicos() {
         </div>
 
         {esAdmin && (
-          <Button onClick={abrirRegistro}>
+          <Button
+            onClick={abrirRegistro}
+            disabled={guardando}
+          >
             + Registrar médico
           </Button>
         )}
       </div>
 
-      <p
-        style={{
-          color: 'var(--color-muted)',
-          marginBottom: '16px',
-          fontSize: '14px',
-        }}
-      >
-        Vista de demostración: los médicos son ficticios
-        y los cambios todavía no se guardan en la base de datos.
-      </p>
-
       {mensaje && (
-        <p
-          role="status"
-          style={{ marginBottom: '16px' }}
-        >
+        <p role="status" style={{ marginBottom: '16px' }}>
           {mensaje}
         </p>
       )}
 
-      {mostrarFormulario && esAdmin && (
-        <MedicoForm
-          key={medicoEditando?.id ?? 'nuevo'}
-          medico={medicoEditando}
-          onGuardar={guardarMedico}
-          onCancelar={cerrarFormulario}
-        />
+      {error && (
+        <p
+          role="alert"
+          style={{
+            color: 'var(--color-error)',
+            marginBottom: '16px',
+          }}
+        >
+          {error}
+        </p>
       )}
 
-      <Table
-        columns={columnas}
-        data={medicosFiltrados}
-        emptyMessage="No se encontraron médicos."
-      />
+      {mostrarFormulario && esAdmin && (
+        <div>
+          <MedicoForm
+            key={medicoEditando?.id ?? 'nuevo'}
+            medico={medicoEditando}
+            onGuardar={guardarMedico}
+            onCancelar={cerrarFormulario}
+          />
+
+          {guardando && (
+            <p role="status">
+              Guardando médico en el servidor...
+            </p>
+          )}
+        </div>
+      )}
+
+      {cargando ? (
+        <p role="status">Cargando médicos...</p>
+      ) : error && medicos.length === 0 ? null : (
+        <Table
+          columns={columnas}
+          data={medicosFiltrados}
+          emptyMessage="No se encontraron médicos."
+        />
+      )}
     </section>
   )
 }
