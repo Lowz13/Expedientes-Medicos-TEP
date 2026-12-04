@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Input from './Input'
 import Button from './Button'
+import {UserRound,CalendarDays,Phone,Mail,Save,UserRoundPlus,X,NotebookPen} from 'lucide-react'
 
 const camposIniciales = {
   nombre: '',
@@ -21,7 +22,7 @@ function fechaLocal() {
   return `${anio}-${mes}-${dia}`
 }
 
-function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
+function PacienteForm({ paciente = null, onGuardar, onCancelar, guardando = false }) {
   const [formulario, setFormulario] = useState(() => ({
     ...camposIniciales,
     ...paciente,
@@ -141,7 +142,8 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
           <Input
             id="paciente-nombre"
             name="nombre"
-            label="Nombre *"
+            label="Nombre"
+            icon={UserRound}
             value={formulario.nombre}
             onChange={actualizarCampo}
             error={errores.nombre}
@@ -151,7 +153,8 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
           <Input
             id="paciente-apellido-paterno"
             name="apellidoPaterno"
-            label="Apellido paterno *"
+            label="Apellido paterno"
+            icon={UserRound}
             value={formulario.apellidoPaterno}
             onChange={actualizarCampo}
             error={errores.apellidoPaterno}
@@ -161,7 +164,8 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
           <Input
             id="paciente-apellido-materno"
             name="apellidoMaterno"
-            label="Apellido materno  *"
+            label="Apellido materno"
+            icon={UserRound}
             value={formulario.apellidoMaterno}
             onChange={actualizarCampo}
             error={errores.apellidoMaterno}
@@ -172,7 +176,8 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
             id="paciente-fecha"
             name="fechaNacimiento"
             type="date"
-            label="Fecha de nacimiento  *"
+            label="Fecha de nacimiento"
+            icon={CalendarDays}
             value={formulario.fechaNacimiento}
             onChange={actualizarCampo}
             error={errores.fechaNacimiento}
@@ -183,7 +188,8 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
             id="paciente-telefono"
             name="telefono"
             type="tel"
-            label="Teléfono *"
+            label="Teléfono"
+            icon={Phone}
             value={formulario.telefono}
             onChange={actualizarCampo}
             error={errores.telefono}
@@ -195,6 +201,7 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
             name="correo"
             type="email"
             label="Correo electrónico"
+            icon={Mail}
             value={formulario.correo}
             onChange={actualizarCampo}
             error={errores.correo}
@@ -210,7 +217,7 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
           }}
         >
           {[
-            { name: 'alergias', label: 'Alergias' },
+            { name: 'alergias', label: 'Alergias'  },
             { name: 'antecedentes', label: 'Antecedentes' },
           ].map(({ name, label }) => (
             <div
@@ -220,7 +227,13 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
               <label
                 className="medisync-input-label"
                 htmlFor={`paciente-${name}`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
               >
+                <NotebookPen size={16} aria-hidden="true" />
                 {label}
               </label>
               <textarea
@@ -247,13 +260,23 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar }) {
           <Button
             type="button"
             variant="secondary"
+            icon={X}
             onClick={onCancelar}
+            disabled={guardando}
           >
             Cancelar
           </Button>
 
-          <Button type="submit">
-            {esEdicion ? 'Guardar cambios' : 'Registrar paciente'}
+          <Button
+            type="submit"
+            icon={esEdicion ? Save : UserRoundPlus}
+            disabled={guardando}
+          >
+            {guardando
+              ? 'Guardando...'
+              : esEdicion
+                ? 'Guardando...'
+                : 'Registrar paciente'}
           </Button>
         </div>
       </form>

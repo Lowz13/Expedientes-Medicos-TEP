@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Table from '../../components/Table'
 import Input from '../../components/Input'
 import Button from '../../components/Button'
@@ -9,6 +9,7 @@ import {
   crearMedico,
   actualizarMedico,
 } from '../../services/medicoService'
+import { Pencil, Search, UserRoundPlus } from 'lucide-react'
 
 function obtenerMensajeError(error) {
   const estado = error.response?.status
@@ -44,6 +45,7 @@ function Medicos() {
   const [busqueda, setBusqueda] = useState('')
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
+  const guardandoRef = useRef(false)
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [medicoEditando, setMedicoEditando] = useState(null)
   const [mensaje, setMensaje] = useState('')
@@ -123,8 +125,9 @@ function Medicos() {
   }
 
   async function guardarMedico(datos) {
-    if (!esAdmin || guardando) return
+    if (!esAdmin || guardandoRef.current) return
 
+    guardandoRef.current = true
     setGuardando(true)
     setMensaje('')
     setError('')
@@ -170,6 +173,7 @@ function Medicos() {
     } catch (err) {
       setError(obtenerMensajeError(err))
     } finally {
+      guardandoRef.current = false
       setGuardando(false)
     }
   }
@@ -219,6 +223,7 @@ function Medicos() {
             render: (_, medico) => (
               <Button
                 variant="secondary"
+                icon={Pencil}
                 onClick={() => abrirEdicion(medico)}
                 disabled={guardando}
               >
@@ -251,6 +256,7 @@ function Medicos() {
           <Input
             id="buscar-medico"
             label="Buscar médico"
+            icon={Search}
             placeholder="Nombre, especialidad o cédula"
             value={busqueda}
             onChange={(evento) =>
@@ -261,10 +267,11 @@ function Medicos() {
 
         {esAdmin && (
           <Button
+            icon={UserRoundPlus}
             onClick={abrirRegistro}
             disabled={guardando}
           >
-            + Registrar médico
+            Registrar médico
           </Button>
         )}
       </div>
@@ -294,6 +301,7 @@ function Medicos() {
             medico={medicoEditando}
             onGuardar={guardarMedico}
             onCancelar={cerrarFormulario}
+            guardando={guardando}
           />
 
           {guardando && (
