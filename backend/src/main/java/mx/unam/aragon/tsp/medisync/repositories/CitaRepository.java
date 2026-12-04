@@ -11,6 +11,8 @@ import java.util.List;
 public interface CitaRepository extends MongoRepository<Cita, String> {
     
     // MongoRepository ya incluye métodos como save(), findAll(), findById(), deleteById()
+
+    List<Cita> findByMedicoId(String medicoId);
     
     // Método personalizado: Spring genera la consulta automáticamente buscando por estos 3 campos
     List<Cita> findByMedicoIdAndFechaHoraAndEstado(String medicoId, LocalDateTime fechaHora, String estado);
