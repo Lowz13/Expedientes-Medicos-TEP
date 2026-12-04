@@ -48,7 +48,7 @@ public class MedicoController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize ("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<MedicoResponseDTO> actualizarMedico(
             @PathVariable String id,
             @Valid @RequestBody MedicoRequestDTO request) {
