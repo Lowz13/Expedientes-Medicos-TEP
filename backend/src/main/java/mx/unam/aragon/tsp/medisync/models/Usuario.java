@@ -1,4 +1,7 @@
 package mx.unam.aragon.tsp.medisync.models;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -15,6 +18,12 @@ public class Usuario {
     private String id;
 
     @Indexed(unique = true)
+    @NotBlank(message = "El nombre de usuario es obligatorio")
+    @Size(min = 4, max = 30, message = "El nombre de usuario debe tener entre 4 y 30 caracteres")
+    @Pattern(
+        regexp = "^[a-zA-Z0-9._]+$",
+        message = "El nombre de usuario solo puede contener letras, números, puntos y guiones bajos"
+    )
     private String username;
 
     private String nombre;
