@@ -1,18 +1,7 @@
-import { useState, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import axios from 'axios'
 import Input from './Input'
 import Button from './Button'
-
-// Punto 4: Datos de prueba para los selects (puedes conectarlos a la API después)
-const pacientesMock = [
-  { id: 'P-001', nombre: 'Ana López' },
-  { id: 'P-002', nombre: 'Carlos Pérez' },
-  { id: 'P-003', nombre: 'María Solís' }
-]
-
-const medicosMock = [
-  { id: 'M-001', nombre: 'Dr. Martínez' },
-  { id: 'M-002', nombre: 'Dra. García' }
-]
 
 function CitaForm({ onGuardar, onCancelar }) {
   const [pacienteId, setPacienteId] = useState('')
@@ -21,8 +10,35 @@ function CitaForm({ onGuardar, onCancelar }) {
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   
-  // Punto 8: Referencia para evitar envíos duplicados
+  const [pacientes, setPacientes] = useState([])
+  const [medicos, setMedicos] = useState([])
+  const [cargandoDatos, setCargandoDatos] = useState(true)
+
   const enviandoRef = useRef(false)
+
+  // Punto: Obtener pacientes y médicos reales
+  useEffect(() => {
+    const cargarDatos = async () => {
+      setCargandoDatos(true)
+      try {
+        const token = JSON.parse(sessionStorage.getItem('medisync_sesion'))?.token
+        
+        // Ajusta estas URLs si tus endpoints son diferentes
+        const [resPacientes, resMedicos] = await Promise.all([
+          axios.get('http://localhost:8080/api/pacientes', { headers: { Authorization: `Bearer ${token}` } }),
+          axios.get('http://localhost:8080/api/medicos', { headers: { Authorization: `Bearer ${token}` } })
+        ])
+        
+        setPacientes(resPacientes.data)
+        setMedicos(resMedicos.data)
+      } catch  {
+        setError('Error al cargar la lista de pacientes o médicos.')
+      } finally {
+        setCargandoDatos(false)
+      }
+    }
+    cargarDatos()
+  }, [])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -32,7 +48,6 @@ function CitaForm({ onGuardar, onCancelar }) {
       return
     }
 
-    // Punto 8: Bloqueo de doble clic
     if (enviandoRef.current) return
 
     enviandoRef.current = true
@@ -53,6 +68,8 @@ function CitaForm({ onGuardar, onCancelar }) {
     setGuardando(false)
   }
 
+  if (cargandoDatos) return <p>Cargando pacientes y médicos...</p>
+
   return (
     <div style={{ border: '1px solid var(--color-border)', padding: '1rem', marginBottom: '1rem', borderRadius: '8px', backgroundColor: 'var(--color-surface)' }}>
       <h3>Registrar Nueva Cita</h3>
@@ -61,7 +78,6 @@ function CitaForm({ onGuardar, onCancelar }) {
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
         
-        {/* Punto 4: Select para Paciente */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
           <label htmlFor="pacienteId" style={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Paciente</label>
           <select 
@@ -71,13 +87,12 @@ function CitaForm({ onGuardar, onCancelar }) {
             style={{ padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--color-border)' }}
           >
             <option value="">Selecciona un paciente</option>
-            {pacientesMock.map(p => (
+            {pacientes.map(p => (
               <option key={p.id} value={p.id}>{p.nombre}</option>
             ))}
           </select>
         </div>
 
-        {/* Punto 4: Select para Médico */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
           <label htmlFor="medicoId" style={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Médico</label>
           <select 
@@ -87,7 +102,7 @@ function CitaForm({ onGuardar, onCancelar }) {
             style={{ padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--color-border)' }}
           >
             <option value="">Selecciona un médico</option>
-            {medicosMock.map(m => (
+            {medicos.map(m => (
               <option key={m.id} value={m.id}>{m.nombre}</option>
             ))}
           </select>

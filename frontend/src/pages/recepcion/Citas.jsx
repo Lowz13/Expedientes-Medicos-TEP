@@ -13,6 +13,10 @@ function Citas() {
   const [medico, setMedico] = useState('')
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
 
+  // Recuperamos la validación del rol
+  const sesion = JSON.parse(sessionStorage.getItem('medisync_sesion') || '{}')
+  const esMedico = sesion.rol === 'MEDICO'
+
   useEffect(() => {
     let activo = true;
     const cargarInicial = async () => {
@@ -45,7 +49,6 @@ function Citas() {
     return cumpleFecha && cumpleMedico
   })
 
-  // Modificado para devolver el error al formulario (Punto 7)
   const handleGuardarCita = async (nuevaCita) => {
     try {
       await crearCita(nuevaCita)
@@ -75,21 +78,14 @@ function Citas() {
 
   const columnas = [
     { key: 'fechaHora', label: 'Fecha y Hora' },
-    { 
-      key: 'paciente', 
-      label: 'Paciente',
-      render: (_, cita) => cita.paciente?.nombre || `ID: ${cita.pacienteId}` 
-    },
-    { 
-      key: 'medico', 
-      label: 'Médico',
-      render: (_, cita) => cita.medico?.nombre || `ID: ${cita.medicoId}` 
-    },
+    { key: 'paciente', label: 'Paciente', render: (_, cita) => cita.paciente?.nombre || `ID: ${cita.pacienteId}` },
+    { key: 'medico', label: 'Médico', render: (_, cita) => cita.medico?.nombre || `ID: ${cita.medicoId}` },
     { key: 'estado', label: 'Estado', render: (estado) => estado.charAt(0) + estado.slice(1).toLowerCase() },
     {
       key: 'acciones',
       label: 'Acciones',
-      render: (_, cita) => (
+      // Punto: Ocultar acciones para médicos
+      render: (_, cita) => esMedico ? null : (
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           {cita.estado === 'PROGRAMADA' && (
             <Button variant="secondary" onClick={() => handleCancelarCita(cita.id)}>
@@ -108,13 +104,16 @@ function Citas() {
           <Input id="filtroFecha" label="Filtrar por fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
           <Input id="filtroMedico" label="Filtrar por médico" type="text" value={medico} onChange={(e) => setMedico(e.target.value)} />
         </div>
-        <Button onClick={() => setMostrarFormulario(!mostrarFormulario)}>
-          {mostrarFormulario ? 'Ocultar Formulario' : '+ Nueva Cita'}
-        </Button>
+        {/* Punto: Ocultar botón de nueva cita para médicos */}
+        {!esMedico && (
+          <Button onClick={() => setMostrarFormulario(!mostrarFormulario)}>
+            {mostrarFormulario ? 'Ocultar Formulario' : '+ Nueva Cita'}
+          </Button>
+        )}
       </div>
 
       {errorGlobal && <p style={{ color: 'var(--color-error)' }}>{errorGlobal}</p>}
-      {mostrarFormulario && <CitaForm onGuardar={handleGuardarCita} onCancelar={() => setMostrarFormulario(false)} />}
+      {mostrarFormulario && !esMedico && <CitaForm onGuardar={handleGuardarCita} onCancelar={() => setMostrarFormulario(false)} />}
       
       {cargando ? <p>Cargando...</p> : <Table columns={columnas} data={citasFiltradas} emptyMessage="No hay citas" />}
     </>
