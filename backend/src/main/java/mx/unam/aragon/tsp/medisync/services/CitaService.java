@@ -1,11 +1,16 @@
 package mx.unam.aragon.tsp.medisync.services;
 
 import mx.unam.aragon.tsp.medisync.models.Cita;
+import mx.unam.aragon.tsp.medisync.models.Medico;
 // import mx.unam.aragon.tsp.medisync.models.EstadoCita; // Nota: La otra rama usaba esta importación
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
+import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -13,11 +18,14 @@ public class CitaService {
 
     private final CitaRepository citaRepository;
     private final CorreoService correoService;
+    private final MedicoRepository medicoRepository;
 
     // Inyección de dependencias por constructor
-    public CitaService(CitaRepository citaRepository, CorreoService correoService) {
+    public CitaService(CitaRepository citaRepository, CorreoService correoService,
+                       MedicoRepository medicoRepository) {
         this.citaRepository = citaRepository;
         this.correoService = correoService;
+        this.medicoRepository = medicoRepository;
     }
 
     // Registrar una nueva cita y enviar correo de confirmación
@@ -56,9 +64,32 @@ public class CitaService {
         return citaRepository.findAll();
     }
 
+    public List<Cita> obtenerCitasDeMedico(String usuarioId) {
+        Medico medico = obtenerMedicoAsociado(usuarioId);
+        return citaRepository.findByMedicoId(medico.getId());
+    }
+
     // Consultar una cita específica por su ID
     public Optional<Cita> obtenerCitaPorId(String id) {
         return citaRepository.findById(id);
+    }
+
+    public Optional<Cita> obtenerCitaPorIdParaMedico(String id, String usuarioId) {
+        Medico medico = obtenerMedicoAsociado(usuarioId);
+        Optional<Cita> cita = citaRepository.findById(id);
+
+        if (cita.isPresent() && !Objects.equals(cita.get().getMedicoId(), medico.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes acceso a esta cita");
+        }
+
+        return cita;
+    }
+
+    private Medico obtenerMedicoAsociado(String usuarioId) {
+        return medicoRepository.findByUsuarioId(usuarioId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "El usuario MEDICO no tiene un perfil de médico asociado"));
     }
 
     // Método corregido: devuelve la Cita eliminada para cumplir con el controlador
