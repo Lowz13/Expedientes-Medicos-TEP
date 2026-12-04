@@ -62,11 +62,7 @@ public class CitaController {
     @PatchMapping("/{id}/cancelar")
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
     public ResponseEntity<Cita> cancelarCita(@PathVariable String id) {
-        try {
-            Cita citaCancelada = citaService.cancelarCita(id);
-            return ResponseEntity.ok(citaCancelada);
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
-        }
+        Cita citaCancelada = citaService.cancelarCita(id);
+        return ResponseEntity.ok(citaCancelada);
     }
 }

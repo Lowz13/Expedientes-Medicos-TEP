@@ -13,8 +13,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -72,6 +75,18 @@ class CitaControllerTest {
                 "cita-123", authentication("recepcion-123", "ROLE_RECEPCIONISTA")).getStatusCode().value());
 
         verify(citaService, times(2)).obtenerCitaPorId("cita-123");
+    }
+
+    @Test
+    void propagaNotFoundAlCancelarCitaInexistente() {
+        when(citaService.cancelarCita("cita-inexistente"))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> citaController.cancelarCita("cita-inexistente"));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
     }
 
     private Authentication authentication(String usuarioId, String rol) {

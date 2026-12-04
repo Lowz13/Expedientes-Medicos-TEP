@@ -1,10 +1,12 @@
 package mx.unam.aragon.tsp.medisync.services;
 
 import mx.unam.aragon.tsp.medisync.models.Cita;
+import mx.unam.aragon.tsp.medisync.models.EstadoCita;
 import mx.unam.aragon.tsp.medisync.models.Medico;
-// import mx.unam.aragon.tsp.medisync.models.EstadoCita; // Nota: La otra rama usaba esta importación
+import mx.unam.aragon.tsp.medisync.models.Paciente;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
 import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
+import mx.unam.aragon.tsp.medisync.repositories.PacienteRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,44 +21,43 @@ public class CitaService {
     private final CitaRepository citaRepository;
     private final CorreoService correoService;
     private final MedicoRepository medicoRepository;
+    private final PacienteRepository pacienteRepository;
 
-    // Inyección de dependencias por constructor
     public CitaService(CitaRepository citaRepository, CorreoService correoService,
-                       MedicoRepository medicoRepository) {
+                       MedicoRepository medicoRepository, PacienteRepository pacienteRepository) {
         this.citaRepository = citaRepository;
         this.correoService = correoService;
         this.medicoRepository = medicoRepository;
+        this.pacienteRepository = pacienteRepository;
     }
 
     // Registrar una nueva cita y enviar correo de confirmación
     public Cita crearCita(Cita cita) {
+        if (citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
+                cita.getMedicoId(), cita.getFechaHora(), EstadoCita.CANCELADA)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "El médico ya tiene una cita en esa fecha y hora");
+        }
+
         Cita nuevaCita = citaRepository.save(cita);
-        
+
         try {
-            String cuerpoMensaje = "Hola, tu cita médica ha sido registrada exitosamente.\n\n" +
-                                   "Detalles de la cita:\n" +
-                                   "- ID de Cita: " + nuevaCita.getId() + "\n" +
-                                   "- Fecha y Hora: " + nuevaCita.getFechaHora() + "\n" +
-                                   "- ID de Paciente: " + nuevaCita.getPacienteId() + "\n\n" +
-                                   "¡Gracias por usar MediSync!";
-            
-            correoService.enviarCorreo(
-                "death888alucard@gmail.com", 
-                "Confirmación de Cita Médica - MediSync", 
-                cuerpoMensaje
-            );
-        } catch (Exception e) {
+            Optional<Paciente> paciente = pacienteRepository.findByIdAndActivoTrue(nuevaCita.getPacienteId());
+            if (paciente.isEmpty()) {
+                System.err.println("Advertencia: No se envió la confirmación porque no se encontró un paciente activo.");
+            } else {
+                String correo = paciente.get().getCorreo();
+                if (correo == null || correo.isBlank()) {
+                    System.err.println("Advertencia: No se envió la confirmación porque el paciente no tiene correo.");
+                } else {
+                    correoService.enviarCorreoConfirmacion(correo.trim(), nuevaCita.getFechaHora().toString());
+                }
+            }
+        } catch (RuntimeException e) {
             System.err.println("Advertencia: No se pudo enviar el correo de confirmación: " + e.getMessage());
         }
 
         return nuevaCita;
-
-        /* 
-         * CÓDIGO DE LA RAMA MAIN (Comentado para referencia):
-         * // 3. Si está libre, le asignamos el estado y guardamos
-         * cita.setEstado(EstadoCita.PROGRAMADA);
-         * return citaRepository.save(cita);
-         */
     }
 
     // Consultar todas las citas registradas
@@ -92,22 +93,15 @@ public class CitaService {
                         "El usuario MEDICO no tiene un perfil de médico asociado"));
     }
 
-    // Método corregido: devuelve la Cita eliminada para cumplir con el controlador
     public Cita cancelarCita(String id) {
-        Optional<Cita> citaOpt = citaRepository.findById(id);
-        if (citaOpt.isPresent()) {
-            Cita cita = citaOpt.get();
-            citaRepository.deleteById(id);
-            return cita;
+        Cita cita = citaRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Cita no encontrada con el ID: " + id));
+        if (cita.getEstado() != EstadoCita.CANCELADA) {
+            cita.setEstado(EstadoCita.CANCELADA);
+            return citaRepository.save(cita);
         } else {
-            throw new RuntimeException("Cita no encontrada con el ID: " + id);
+            return cita;
         }
-
-        /* 
-         * CÓDIGO DE LA RAMA MAIN (Comentado para referencia):
-         * Cita cita = citaOpt.get(); // La extraemos del Optional
-         * cita.setEstado(EstadoCita.CANCELADA); // Cambiamos su estado
-         * return citaRepository.save(cita); // Guardamos los cambios
-         */
     }
 }
