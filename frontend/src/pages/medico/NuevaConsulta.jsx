@@ -1,17 +1,20 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import ConsultaForm from '../../components/ConsultaForm'
 
 function NuevaConsulta() {
+  const navigate = useNavigate()
   const [pacienteSeleccionado] = useState({ id: 'P-001', nombre: 'Ana López' })
   const [mensajeExito, setMensajeExito] = useState('')
 
-  const handleGuardarConsulta = (datosConsulta) => {
-    console.log('Datos de la consulta a enviar al backend:', datosConsulta)
-    
+    const handleGuardarConsulta = () => {
     setMensajeExito('Consulta registrada correctamente.')
     setTimeout(() => setMensajeExito(''), 3000)
-    
     return true 
+  }
+
+  const handleCancelar = () => {
+    navigate('/agenda')
   }
 
   return (
@@ -32,7 +35,7 @@ function NuevaConsulta() {
       <ConsultaForm 
         pacienteId={pacienteSeleccionado.id}
         onGuardar={handleGuardarConsulta}
-        onCancelar={() => setMensajeExito('')} 
+        onCancelar={handleCancelar} 
       />
     </>
   )

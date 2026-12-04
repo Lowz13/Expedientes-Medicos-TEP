@@ -6,13 +6,40 @@
 }
 
 .medisync-input-label {
+  display: inline-flex;
+  align-items: center;
+  column-gap: 8px;
   color: var(--color-text);
   font-size: 14px;
   font-weight: 600;
 }
 
+.medisync-input-label-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+/* Asterisco de los campos obligatorios */
+.medisync-input-required {
+  color: var(--color-error);
+  font-weight: 700;
+  margin-left: 3px;
+}
+
+/* Contenedor para input e iconos */
+.medisync-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
 .medisync-input {
   width: 100%;
+  min-width: 0;
   min-height: 42px;
   padding: 10px 12px;
   border: 1px solid var(--color-border);
@@ -42,6 +69,43 @@
 
 .medisync-input--error {
   border-color: var(--color-error);
+}
+
+/* Espacio para el icono del ojo */
+.medisync-input--password {
+  padding-right: 44px;
+}
+
+/* Botón para mostrar u ocultar contraseñas */
+.medisync-input-toggle {
+  position: absolute;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.medisync-input-toggle:hover:not(:disabled) {
+  color: var(--color-primary);
+  background-color: var(--color-background);
+}
+
+.medisync-input-toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.medisync-input-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .medisync-input-error {

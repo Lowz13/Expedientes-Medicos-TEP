@@ -33,6 +33,15 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
     }
   }
 
+  // Punto 1: Limpiar formulario al cancelar
+  const handleCancelarClick = () => {
+    setDiagnostico('')
+    setTratamiento('')
+    setObservaciones('')
+    setError('')
+    if (onCancelar) onCancelar() 
+  }
+
   return (
     <div style={{ border: '1px solid var(--color-border)', padding: '1.5rem', borderRadius: '8px', backgroundColor: 'var(--color-surface)', maxWidth: '600px' }}>
       <h3>Registrar Nueva Consulta</h3>
@@ -75,7 +84,7 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
 
         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
           <Button type="submit">Guardar Consulta</Button>
-          <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>
+          <Button variant="secondary" onClick={handleCancelarClick}>Cancelar</Button>
         </div>
 
       </form>

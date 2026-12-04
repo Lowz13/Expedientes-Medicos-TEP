@@ -36,6 +36,9 @@
 }
 
 .medisync-sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   min-height: 44px;
   padding: 12px 16px;
@@ -43,10 +46,18 @@
   border-radius: var(--radius-control);
   background: transparent;
   color: #ffffff;
+  font-family: var(--font-app);
   font-size: 14px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
+}
+
+.medisync-sidebar__icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: currentColor;
 }
 
 .medisync-sidebar__item:hover {
@@ -63,7 +74,7 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .medisync-sidebar {
     width: 100%;
     min-height: auto;

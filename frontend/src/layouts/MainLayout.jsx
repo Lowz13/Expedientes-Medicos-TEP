@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { Menu, X } from 'lucide-react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Sidebar from '../components/Sidebar'
 import Header from '../components/Header'
@@ -15,23 +17,76 @@ const pageTitles = {
   '/usuarios': 'Gestión de usuarios',
 }
 
-function MainLayout(){
+function MainLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { sesion } = useAuth()
 
+  const [menuAbierto, setMenuAbierto] = useState(false)
+
   const role = sesion.rol
   const userName = sesion.nombre
-
   const title = pageTitles[location.pathname] || 'Página no encontrada'
+
+  function navegar(ruta) {
+    setMenuAbierto(false)
+    navigate(ruta)
+  }
+
+  useEffect(() => {
+    if (!menuAbierto) return
+
+    function cerrarConEscape(evento) {
+      if (evento.key === 'Escape') {
+        setMenuAbierto(false)
+      }
+    }
+
+    document.addEventListener('keydown', cerrarConEscape)
+
+    return () => {
+      document.removeEventListener('keydown', cerrarConEscape)
+    }
+  }, [menuAbierto])
 
   return (
     <div className="medisync-layout">
-      <Sidebar
-        role={role}
-        currentPath={location.pathname}
-        onNavigate={navigate}
-      />
+      <button
+        type="button"
+        className="medisync-menu-toggle"
+        onClick={() => setMenuAbierto((anterior) => !anterior)}
+        aria-label={menuAbierto ? 'Cerrar menú' : 'Abrir menú'}
+        aria-expanded={menuAbierto}
+        aria-controls="medisync-menu-lateral"
+      >
+        {menuAbierto ? (
+          <X size={24} aria-hidden="true" />
+        ) : (
+          <Menu size={24} aria-hidden="true" />
+        )}
+      </button>
+
+      {menuAbierto && (
+        <button
+          type="button"
+          className="medisync-menu-overlay"
+          aria-label="Cerrar menú de navegación"
+          onClick={() => setMenuAbierto(false)}
+        />
+      )}
+
+      <div
+        id="medisync-menu-lateral"
+        className={`medisync-layout__sidebar ${
+          menuAbierto ? 'medisync-layout__sidebar--open' : ''
+        }`}
+      >
+        <Sidebar
+          role={role}
+          currentPath={location.pathname}
+          onNavigate={navegar}
+        />
+      </div>
 
       <div className="medisync-layout__content">
         <Header
