@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Input from './Input'
 import Button from './Button'
+import {UserRound,CalendarDays,Phone,Stethoscope,IdCard,AtSign,Mail,LockKeyhole,CalendarClock,Save,X,UserRoundPlus} from 'lucide-react'
 
 const camposIniciales = {
   nombre: '',
@@ -24,7 +25,7 @@ function fechaLocal() {
   return `${anio}-${mes}-${dia}`
 }
 
-function MedicoForm({ medico = null, onGuardar, onCancelar }) {
+function MedicoForm({ medico = null, onGuardar, onCancelar, guardando = false }) {
   const esEdicion = Boolean(medico?.id)
 
   const [formulario, setFormulario] = useState(() => ({
@@ -144,56 +145,66 @@ function MedicoForm({ medico = null, onGuardar, onCancelar }) {
   const campos = [
     {
       name: 'nombre',
-      label: 'Nombre *',
+      label: 'Nombre',
+      icon: UserRound,
       required: true,
     },
     {
       name: 'apellidoPaterno',
-      label: 'Apellido paterno *',
+      label: 'Apellido paterno',
+      icon: UserRound,
       required: true,
     },
     {
       name: 'apellidoMaterno',
       label: 'Apellido materno',
+      icon: UserRound,
     },
     {
       name: 'fechaNacimiento',
       label: 'Fecha de nacimiento',
       type: 'date',
+      icon: CalendarDays,
     },
     {
       name: 'telefono',
-      label: 'Teléfono *',
+      label: 'Teléfono',
       type: 'tel',
+      icon: Phone,
       required: true,
     },
     {
       name: 'especialidad',
-      label: 'Especialidad *',
+      label: 'Especialidad',
+      icon: Stethoscope,
       required: true,
     },
     {
       name: 'cedulaProfesional',
-      label: 'Cédula profesional *',
+      label: 'Cédula profesional',
+      icon: IdCard,
       required: true,
     },
     {
       name: 'username',
-      label: 'Nombre de usuario *',
+      label: 'Nombre de usuario',
+      icon: AtSign,
       required: true,
     },
     {
       name: 'correo',
-      label: 'Correo electrónico *',
+      label: 'Correo electrónico',
       type: 'email',
+      icon: Mail,
       required: true,
     },
     {
       name: 'password',
       label: esEdicion
         ? 'Nueva contraseña (opcional)'
-        : 'Contraseña inicial *',
+        : 'Contraseña inicial',
       type: 'password',
+      icon: LockKeyhole,
       required: !esEdicion,
     },
   ]
@@ -239,6 +250,7 @@ function MedicoForm({ medico = null, onGuardar, onCancelar }) {
               id={`medico-${campo.name}`}
               name={campo.name}
               label={campo.label}
+              icon={campo.icon}
               type={campo.type || 'text'}
               value={formulario[campo.name]}
               onChange={actualizarCampo}
@@ -256,7 +268,12 @@ function MedicoForm({ medico = null, onGuardar, onCancelar }) {
             className="medisync-input-label"
             htmlFor="medico-horarios"
           >
-            Horarios disponibles
+            <CalendarClock
+              size={16}
+              className="medisync-input-label-icon"
+              aria-hidden="true"
+            />
+            <span>Horarios disponibles</span>
           </label>
 
           <textarea
@@ -289,15 +306,23 @@ function MedicoForm({ medico = null, onGuardar, onCancelar }) {
           <Button
             type="button"
             variant="secondary"
+            icon={X}
             onClick={onCancelar}
+            diabled={guardando}
           >
             Cancelar
           </Button>
 
-          <Button type="submit">
-            {esEdicion
-              ? 'Guardar cambios'
-              : 'Registrar médico'}
+          <Button
+            type="submit"
+            icon={esEdicion ? Save : UserRoundPlus}
+            disabled={guardando}
+          >
+            {guardando
+              ? 'Guardando...'
+              : esEdicion
+                ? 'Guardar cambios'
+                : 'Registrar médico'}
           </Button>
         </div>
       </form>

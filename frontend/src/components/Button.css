@@ -43,3 +43,10 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* Iconos de los botones */
+.medisync-button-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}

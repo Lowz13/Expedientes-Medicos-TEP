@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Table from '../../components/Table'
 import Input from '../../components/Input'
 import Button from '../../components/Button'
@@ -9,6 +9,7 @@ import {
   crearPaciente,
   actualizarPaciente,
 } from '../../services/pacienteService'
+import { Pencil, UserRoundPlus, Search } from 'lucide-react'
 
 function obtenerMensajeError(error) {
   const estado = error.response?.status
@@ -43,6 +44,7 @@ function Pacientes() {
   const [busqueda, setBusqueda] = useState('')
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
+  const guardandoRef = useRef(false)
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [pacienteEditando, setPacienteEditando] = useState(null)
   const [mensaje, setMensaje] = useState('')
@@ -124,8 +126,9 @@ function Pacientes() {
   }
 
   async function guardarPaciente(datos) {
-    if (!puedeModificar || guardando) return
+    if (!puedeModificar || guardandoRef.current) return
 
+    guardandoRef.current = true
     setGuardando(true)
     setMensaje('')
     setError('')
@@ -159,6 +162,7 @@ function Pacientes() {
     } catch (err) {
       setError(obtenerMensajeError(err))
     } finally {
+      guardandoRef.current = false
       setGuardando(false)
     }
   }
@@ -196,6 +200,7 @@ function Pacientes() {
             render: (_, paciente) => (
               <Button
                 variant="secondary"
+                icon={Pencil}
                 onClick={() => abrirEdicion(paciente)}
                 disabled={guardando}
               >
@@ -223,6 +228,7 @@ function Pacientes() {
           <Input
             id="buscar-paciente"
             label="Buscar paciente"
+            icon={Search}
             placeholder="Nombre, apellido, teléfono o correo"
             value={busqueda}
             onChange={(evento) =>
@@ -233,10 +239,11 @@ function Pacientes() {
 
         {puedeModificar && (
           <Button
+            icon={UserRoundPlus}
             onClick={abrirRegistro}
             disabled={guardando}
           >
-            + Registrar paciente
+            Registrar paciente
           </Button>
         )}
       </div>
@@ -266,6 +273,7 @@ function Pacientes() {
             paciente={pacienteEditando}
             onGuardar={guardarPaciente}
             onCancelar={cerrarFormulario}
+            guardando={guardando}
           />
 
           {guardando && (

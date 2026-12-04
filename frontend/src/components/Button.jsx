@@ -6,6 +6,7 @@ function Button({
   variant = 'primary',
   disabled = false,
   onClick,
+  icon: Icon,
 }) {
   return (
     <button
@@ -14,6 +15,14 @@ function Button({
       disabled={disabled}
       onClick={onClick}
     >
+      {Icon && (
+        <Icon
+          size={18}
+          aria-hidden="true"
+          className="medisync-button-icon"
+        />
+      )}
+
       {children}
     </button>
   )
