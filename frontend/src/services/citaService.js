@@ -5,13 +5,11 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  // 1. Leer de sessionStorage y del nombre correcto (Punto 1)
   const sesionGuardada = sessionStorage.getItem('medisync_sesion')
   
   if (sesionGuardada) {
     try {
       const sesion = JSON.parse(sesionGuardada)
-      // Asumimos que el token viene dentro del objeto sesión (revisa si es sesion.token o sesion.jwt)
       if (sesion.token) {
         config.headers.Authorization = `Bearer ${sesion.token}`
       }
@@ -22,9 +20,9 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-export async function getCitas(medicoId = '') {
-  const url = medicoId ? `/citas?medicoId=${medicoId}` : '/citas'
-  const response = await api.get(url)
+// Punto 3: Simplificado, ya no recibe medicoId
+export async function getCitas() {
+  const response = await api.get('/citas')
   return response.data
 }
 
@@ -34,7 +32,6 @@ export async function crearCita(citaData) {
 }
 
 export async function cancelarCita(id) {
-  // 2. Cambiamos PUT por PATCH (Punto 2)
   const response = await api.patch(`/citas/${id}/cancelar`)
   return response.data
 }

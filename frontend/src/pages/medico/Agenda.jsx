@@ -12,19 +12,9 @@ function Agenda() {
       setCargando(true)
       setError('')
       try {
-        // Leemos la sesión desde sessionStorage (como lo hace FA-04)
-        const sesionGuardada = sessionStorage.getItem('medisync_sesion')
-        
-        if (sesionGuardada) {
-          const sesion = JSON.parse(sesionGuardada)
-          // ✅ CORRECCIÓN: Usamos medicoId, no usuarioId
-          const medicoId = sesion.medicoId 
-          
-          const data = await getCitas(medicoId)
-          setCitas(data)
-        } else {
-          setError('No hay sesión activa.')
-        }
+        // El backend ya filtra por el JWT, no necesitamos enviar el medicoId
+        const data = await getCitas()
+        setCitas(data)
       } catch (err) {
         if (err.response?.status === 401 || err.response?.status === 403) {
           setError('No tienes autorización para ver tu agenda.')
@@ -43,7 +33,8 @@ function Agenda() {
     { 
       key: 'paciente', 
       label: 'Paciente',
-      render: (_, cita) => cita.paciente?.nombre || cita.pacienteId
+      // Fallback para mostrar un texto claro si no viene el nombre
+      render: (_, cita) => cita.paciente?.nombre || `ID: ${cita.pacienteId}` 
     },
     { key: 'motivo', label: 'Motivo consulta' },
     { 
@@ -55,7 +46,8 @@ function Agenda() {
 
   return (
     <>
-      <h2>Agenda del día</h2>
+      {/* Punto 6: Título actualizado */}
+      <h2>Mi agenda médica</h2>
 
       {error && <p style={{ color: 'var(--color-error)' }}>{error}</p>}
 
