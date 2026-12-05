@@ -57,6 +57,19 @@ function Input({
           id={id}
           name={name}
           type={tipoInput}
+          onClick={(evento) => {
+            if (
+              (tipoInput === 'date' || tipoInput === 'datetime-local') &&
+              !disabled
+            ) {
+              try {
+                evento.currentTarget.showPicker?.()
+              } catch {
+                // Algunos navegadores no permiten abrirlo mediante código.
+                // En ese caso, se mantiene el comportamiento nativo.
+              }
+            }
+          }}
           value={value}
           onChange={onChange}
           placeholder={placeholder}
