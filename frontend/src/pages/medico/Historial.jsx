@@ -1,26 +1,36 @@
 import { useState, useEffect } from 'react'
 import Table from '../../components/Table'
-
-const historialMock = [
-  { id: '1', fecha: '2026-10-15', medico: 'Dr. Martínez', motivo: 'Dolor de cabeza', diagnostico: 'Migraña', tratamiento: 'Reposo' },
-  { id: '2', fecha: '2026-09-02', medico: 'Dra. García', motivo: 'Revisión anual', diagnostico: 'Paciente sano', tratamiento: 'Ninguno' },
-  { id: '3', fecha: '2026-07-20', medico: 'Dr. Martínez', motivo: 'Dolor abdominal', diagnostico: 'Gastritis leve', tratamiento: 'Omeprazol' }
-]
+import { getConsultas } from '../../services/consultaService'
 
 function Historial() {
   const [historial, setHistorial] = useState([])
   const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    setTimeout(() => {
-      setHistorial(historialMock)
-      setCargando(false)
-    }, 300)
+    const cargarHistorial = async () => {
+      setCargando(true)
+      setError('')
+      try {
+        const data = await getConsultas()
+        setHistorial(data)
+      } catch (err) {
+        // Verificamos si es un error de autorización (401/403)
+        if (err.response?.status === 401 || err.response?.status === 403) {
+          setError('No tienes autorización para ver el historial clínico.')
+        } else {
+          setError('Error al cargar el historial. Revisa la conexión con el servidor.')
+        }
+      } finally {
+        setCargando(false)
+      }
+    }
+    cargarHistorial()
   }, [])
 
   const columnas = [
     { key: 'fecha', label: 'Fecha' },
-    { key: 'medico', label: 'Médico' },
+    { key: 'medico', label: 'Médico', render: (_, item) => item.medico?.nombre || item.medicoId },
     { key: 'motivo', label: 'Motivo de consulta' },
     { key: 'diagnostico', label: 'Diagnóstico' },
     { key: 'tratamiento', label: 'Tratamiento' },
@@ -28,26 +38,11 @@ function Historial() {
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+      <div style={{ marginBottom: '1rem' }}>
         <h2>Historial clínico del paciente</h2>
       </div>
 
-      {/* NUEVO: Aviso visual de datos de demostración */}
-      <div style={{ 
-        backgroundColor: '#fff3cd', 
-        color: '#856404', 
-        padding: '0.75rem', 
-        borderRadius: '4px', 
-        marginBottom: '1rem',
-        border: '1px solid #ffeeba',
-        fontSize: '0.9rem'
-      }}>
-        <strong>Nota:</strong> Los datos mostrados a continuación son de demostración. La conexión real con la base de datos se realizará en la tarea FB-06.
-      </div>
-
-      <p style={{ marginBottom: '1rem', color: 'var(--color-muted)' }}>
-        Consulta el expediente médico y las notas de consultas anteriores.
-      </p>
+      {error && <p style={{ color: 'var(--color-error)' }}>{error}</p>}
 
       {cargando ? (
         <p>Cargando historial...</p>
