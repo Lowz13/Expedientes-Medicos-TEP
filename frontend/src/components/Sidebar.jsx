@@ -1,4 +1,4 @@
-import {LayoutDashboard,UsersRound,Stethoscope,CalendarDays,UserCog,CalendarClock,ClipboardList,FilePlus2} from 'lucide-react'
+import {LayoutDashboard,UsersRound,Stethoscope,CalendarDays,UserCog,CalendarClock,ClipboardList,FilePlus2,LogOut, HeartPulse} from 'lucide-react'
 import './Sidebar.css'
 
 const menuItems = {
@@ -23,16 +23,21 @@ const menuItems = {
   ],
 }
 
-function Sidebar({ role = 'RECEPCIONISTA', currentPath = '/', onNavigate }) {
+function Sidebar({ role = 'RECEPCIONISTA', currentPath = '/', onNavigate, onLogout }) {
   const items = menuItems[role] ?? []
 
   return (
     <aside className="medisync-sidebar">
       <div className="medisync-sidebar__brand">
-        <span className="medisync-sidebar__brand-name">MediSync</span>
-        <span className="medisync-sidebar__brand-subtitle">
-          Gestión Clínica
-        </span>
+        <div className="medisync-sidebar__brand-logo">
+          <HeartPulse size={30} aria-hidden="true" />
+        </div>
+        <div className="medisync-sidebar__brand-text">
+          <span className="medisync-sidebar__brand-name">MediSync</span>
+          <span className="medisync-sidebar__brand-subtitle">
+            Gestión Clínica
+          </span>
+        </div>
       </div>
 
       <nav className="medisync-sidebar__nav" aria-label="Menú principal">
@@ -60,6 +65,21 @@ function Sidebar({ role = 'RECEPCIONISTA', currentPath = '/', onNavigate }) {
           )
         })}
       </nav>
+
+      <div className="medisync-sidebar__footer">
+        <button
+          type="button"
+          className="medisync-sidebar__item"
+          onClick={onLogout}
+        >
+          <LogOut
+            size={18}
+            className="medisync-sidebar__icon"
+            aria-hidden="true"
+          />
+          <span>Cerrar sesión</span>
+        </button>
+      </div>
     </aside>
   )
 }

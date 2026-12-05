@@ -1,0 +1,246 @@
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+/* Sección principal de bienvenida */
+.dashboard__hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 260px;
+  padding: 32px;
+  border-radius: 18px;
+  background: linear-gradient(125deg, #176b87 0%, #149c91 100%);
+  color: #ffffff;
+}
+
+.dashboard__brand {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dashboard__brand-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 16%);
+}
+
+.dashboard__brand-name,
+.dashboard__brand-subtitle {
+  display: block;
+}
+
+.dashboard__brand-name {
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.dashboard__brand-subtitle {
+  margin-top: 3px;
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.dashboard__welcome {
+  position: relative;
+  z-index: 1;
+  margin-top: 32px;
+}
+
+.dashboard__eyebrow {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 18%);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dashboard__welcome h2 {
+  margin: 14px 0 8px;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.dashboard__welcome p {
+  max-width: 550px;
+  margin: 0;
+  color: #e4f5f5;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.dashboard__decoration {
+  position: absolute;
+  right: 45px;
+  bottom: 18px;
+  opacity: 0.13;
+  pointer-events: none;
+}
+
+/* Encabezado de accesos rápidos */
+.dashboard__section-heading h3 {
+  margin: 0 0 6px;
+  color: var(--color-text);
+  font-size: 22px;
+}
+
+.dashboard__section-heading p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+/* Tarjetas de módulos */
+.dashboard__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.dashboard__card {
+  display: flex;
+  flex-direction: column;
+  min-height: 185px;
+  padding: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  box-shadow: 0 3px 12px rgb(32 48 71 / 4%);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.dashboard__card:hover {
+  transform: translateY(-4px);
+  border-color: var(--color-secondary);
+  box-shadow: 0 10px 25px rgb(32 48 71 / 10%);
+  text-decoration: none;
+}
+
+.dashboard__card:focus-visible {
+  outline: 3px solid var(--color-secondary);
+  outline-offset: 3px;
+}
+
+.dashboard__card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.dashboard__card-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  background: #e8f5f5;
+  color: var(--color-primary);
+}
+
+.dashboard__card-arrow {
+  color: var(--color-muted);
+  transition: transform 0.2s ease;
+}
+
+.dashboard__card:hover .dashboard__card-arrow {
+  transform: translate(3px, -3px);
+  color: var(--color-primary);
+}
+
+.dashboard__card h4 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.dashboard__card p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Pie del dashboard */
+.dashboard__footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 16px;
+  color: var(--color-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Pantallas medianas */
+@media (max-width: 1200px) {
+  .dashboard__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Celulares */
+@media (max-width: 600px) {
+  .dashboard {
+    gap: 22px;
+  }
+
+  .dashboard__hero {
+    min-height: 250px;
+    padding: 24px 20px;
+  }
+
+  .dashboard__welcome {
+    margin-top: 25px;
+  }
+
+  .dashboard__decoration {
+    right: -35px;
+    bottom: -15px;
+    opacity: 0.08;
+  }
+
+  .dashboard__grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .dashboard__card {
+    min-height: 150px;
+    padding: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard__card,
+  .dashboard__card-arrow {
+    transition: none;
+  }
+
+  .dashboard__card:hover,
+  .dashboard__card:hover .dashboard__card-arrow {
+    transform: none;
+  }
+}

@@ -20,7 +20,7 @@ const pageTitles = {
 function MainLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { sesion } = useAuth()
+  const { sesion, cerrarSesion } = useAuth()
 
   const [menuAbierto, setMenuAbierto] = useState(false)
 
@@ -31,6 +31,12 @@ function MainLayout() {
   function navegar(ruta) {
     setMenuAbierto(false)
     navigate(ruta)
+  }
+
+  function handleLogout() {
+    setMenuAbierto(false)
+    cerrarSesion()
+    navigate('/login', { replace: true })
   }
 
   useEffect(() => {
@@ -85,6 +91,7 @@ function MainLayout() {
           role={role}
           currentPath={location.pathname}
           onNavigate={navegar}
+          onLogout={handleLogout}
         />
       </div>
 
