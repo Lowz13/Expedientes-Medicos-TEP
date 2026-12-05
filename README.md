@@ -154,36 +154,176 @@ Las líneas marcadas **Pendiente** describen archivos que todavía no existen; n
 
 ## 7. Instalación y ejecución
 
-**Requisitos actuales:** Git, JDK 21 y conexión para obtener dependencias de Gradle. MongoDB será necesario para el backend cuando se implemente la persistencia.
+### 7.1. Requisitos
+
+- Git
+- Java JDK 21
+- Node.js y npm
+- Docker y Docker Compose
+- Cuenta Gmail con verificación en dos pasos (para enviar correos reales)
+
+### 7.2. Instalación desde cero
+
+Clonar el repositorio:
 
 ```bash
 git clone https://github.com/Lowz13/Expedientes-Medicos-TEP.git
-cd Expedientes-Medicos-TEP/backend
-./gradlew clean compileJava
+cd Expedientes-Medicos-TEP
 ```
 
+Crear los archivos de configuración a partir de las plantillas:
 
+```bash
+cp .env.example .env
+cp backend/.env.example backend/.env
+```
 
+Editar ambos archivos `.env` y establecer valores propios.
+
+El archivo `.env` principal configura MongoDB para Docker Compose.
+
+El archivo `backend/.env` configura las variables necesarias para Spring Boot, incluyendo MongoDB, JWT, cuentas iniciales y SMTP.
+
+**Importante:** los datos de MongoDB deben coincidir en ambos archivos.
+
+Las variables también pueden configurarse directamente en el entorno del sistema. Si ya existen y funcionan, no es necesario duplicarlas en `backend/.env`.
+
+Los archivos `.env` contienen credenciales privadas y están excluidos de Git mediante `.gitignore`.
+
+### 7.3. Iniciar MongoDB
+
+Desde la raíz del repositorio:
+
+```bash
+docker compose up -d
+```
+
+Comprobar que el contenedor esté funcionando:
+
+```bash
+docker compose ps
+```
+
+### 7.4. Iniciar el backend
+
+En otra terminal:
+
+```bash
+cd backend
+./gradlew bootRun
+```
+
+En Windows:
+
+```powershell
+cd backend
+.\gradlew.bat bootRun
+```
+
+El backend utiliza normalmente el puerto `8080`.
+
+### 7.5. Iniciar el frontend
+
+En otra terminal, desde la raíz del repositorio:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Abrir la dirección indicada por Vite, normalmente:
+
+http://localhost:5173
+
+### 7.6. Configurar Gmail SMTP
+
+Esta sección también sirve para integrantes que **ya tienen MediSync funcionando y únicamente necesitan habilitar el envío de correos reales**.
+
+No es necesario reinstalar MongoDB, cambiar JWT ni volver a configurar las cuentas existentes.
+
+**Paso 1. Preparar Gmail**
+
+Utilizar una cuenta Gmail con verificación en dos pasos activada.
+
+Crear una contraseña de aplicación desde:
+
+https://myaccount.google.com/apppasswords
+
+La contraseña de aplicación es distinta de la contraseña habitual de Gmail.
+
+**Paso 2. Configurar las credenciales**
+
+En `backend/.env`, agregar:
+
+```properties
+MAIL_USERNAME=correo_emisor@gmail.com
+MAIL_PASSWORD=CONTRASENA_DE_APLICACION
+```
+
+Sustituir los valores de ejemplo por los propios. No compartirlos ni subirlos a GitHub.
+
+Si no existe `backend/.env`, crearlo.
+
+**Paso 3. Verificar la configuración SMTP**
+
+En `backend/src/main/resources/application.properties` deben estar configurados los siguientes valores:
+
+```properties
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=${MAIL_USERNAME}
+spring.mail.password=${MAIL_PASSWORD}
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+spring.mail.properties.mail.smtp.starttls.required=true
+```
+
+En la versión actualizada del proyecto estos valores ya deberían estar establecidos, por lo que normalmente no será necesario modificarlos.
+
+**Paso 4. Reiniciar Spring Boot**
+
+Desde `backend/`:
 
 ```bash
 ./gradlew bootRun
 ```
 
-`bootRun` **no está verificado** en este documento y puede requerir que MongoDB esté disponible. En Windows, usar `gradlew.bat`.
+Si el servidor ya estaba ejecutándose, detenerlo primero y volverlo a iniciar.
 
-Para arrancar la aplicación durante el desarrollo:
-1. Abrir una nueva terminal.
-2. Tener la app de docker instalada y abierta para windows y descargar docker y docker compose desde la terminal para linux. 
-```bash
-docker compose up -d
-```
-3. Ya que se termina de descargar la imagen de docker usar el springboot dashboard para iniciar el proyecto.
-4. Al iniciar el proyecto te dara un usuario admin, cual es le estado de la base de datos.
-5. Para probar el uso de las api usar el postamn con la pestaña de authorization y agregar el usuario y contraseña de administrador.
+**Paso 5. Probar el correo**
 
-**Frontend:** se inicializará dentro de `frontend/` con React/Vite; los comandos definitivos de ejecución se documentarán cuando exista `package.json`.
+1. Iniciar sesión como ADMIN o RECEPCIONISTA.
+2. Verificar que exista un paciente de prueba con un correo real.
+3. Registrar una cita con un médico y horario disponibles.
+4. Revisar la bandeja de entrada o Spam del paciente.
 
-**Contenedores:** cuando se agregue `docker-compose.yml`, se documentarán aquí los comandos exactos, servicios, puertos, variables de entorno y persistencia. La alternativa de despliegue en nube debe documentarse de igual manera si se elige.
+El asunto del mensaje es:
+
+**Confirmación de Cita Médica - MediSync**
+
+El backend intenta enviar el correo después de guardar la cita. Un fallo de SMTP no necesariamente impide que la cita quede registrada.
+
+### 7.7. Problemas frecuentes
+
+- **No inicia MongoDB:** comprobar Docker y las variables del `.env` principal.
+- **Error de autenticación de MongoDB:** comprobar que coincidan las credenciales utilizadas por Spring Boot y Docker.
+- **Spring Boot no encuentra variables:** verificar `backend/.env` y las variables del entorno.
+- **Gmail rechaza el inicio de sesión:** comprobar la contraseña de aplicación y la verificación en dos pasos.
+- **No llega el correo:** revisar Spam y los registros de Spring Boot.
+- **Error 401:** iniciar sesión y comprobar que se esté enviando un JWT válido.
+- **Error 409 al registrar una cita:** el médico ya tiene una cita activa en ese horario.
+
+### 7.8. Seguridad
+
+Nunca subir al repositorio:
+
+- Archivos `.env` con credenciales.
+- Contraseñas de Gmail o contraseñas de aplicación.
+- Claves secretas JWT reales.
+- Datos personales o documentos médicos reales.
+
+Los archivos `.env.example` son únicamente plantillas y deben contener valores ficticios.
 
 ## 8. API y pruebas
 
