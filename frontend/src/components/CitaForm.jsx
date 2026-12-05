@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import axios from 'axios'
 import Input from './Input'
 import Button from './Button'
 
@@ -7,28 +8,67 @@ function CitaForm({ onGuardar, onCancelar }) {
   const [medicoId, setMedicoId] = useState('')
   const [fechaHora, setFechaHora] = useState('')
   const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  
+  const [pacientes, setPacientes] = useState([])
+  const [medicos, setMedicos] = useState([])
+  const [cargandoDatos, setCargandoDatos] = useState(true)
 
-  const handleSubmit = (e) => {
+  const enviandoRef = useRef(false)
+
+  // Punto: Obtener pacientes y médicos reales
+  useEffect(() => {
+    const cargarDatos = async () => {
+      setCargandoDatos(true)
+      try {
+        const token = JSON.parse(sessionStorage.getItem('medisync_sesion'))?.token
+        
+        // Ajusta estas URLs si tus endpoints son diferentes
+        const [resPacientes, resMedicos] = await Promise.all([
+          axios.get('http://localhost:8080/api/pacientes', { headers: { Authorization: `Bearer ${token}` } }),
+          axios.get('http://localhost:8080/api/medicos', { headers: { Authorization: `Bearer ${token}` } })
+        ])
+        
+        setPacientes(resPacientes.data)
+        setMedicos(resMedicos.data)
+      } catch  {
+        setError('Error al cargar la lista de pacientes o médicos.')
+      } finally {
+        setCargandoDatos(false)
+      }
+    }
+    cargarDatos()
+  }, [])
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     
-    // Validar espacios en blanco (Punto 9)
-    if (!pacienteId.trim() || !medicoId.trim() || !fechaHora) {
-      setError('Todos los campos son obligatorios y no pueden contener solo espacios.')
+    if (!pacienteId || !medicoId || !fechaHora) {
+      setError('Todos los campos son obligatorios.')
       return
     }
 
-    const exito = onGuardar({ pacienteId, medicoId, fechaHora })
+    if (enviandoRef.current) return
+
+    enviandoRef.current = true
+    setGuardando(true)
+    setError('')
+
+    const respuesta = await onGuardar({ pacienteId, medicoId, fechaHora })
     
-    if (!exito) {
-      setError('Conflicto de horario: Ya existe una cita activa para este médico en esa fecha y hora.')
-      // Mantenemos los datos en el formulario para que el usuario cambie solo la hora
+    if (!respuesta.exito) {
+      setError(respuesta.mensaje)
     } else {
       setPacienteId('')
       setMedicoId('')
       setFechaHora('')
-      setError('')
     }
+    
+    enviandoRef.current = false
+    setGuardando(false)
   }
+
+  if (cargandoDatos) return <p>Cargando pacientes y médicos...</p>
 
   return (
     <div style={{ border: '1px solid var(--color-border)', padding: '1rem', marginBottom: '1rem', borderRadius: '8px', backgroundColor: 'var(--color-surface)' }}>
@@ -38,35 +78,45 @@ function CitaForm({ onGuardar, onCancelar }) {
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
         
-        <Input 
-          id="pacienteId"
-          label="ID Paciente"
-          type="text" 
-          value={pacienteId} 
-          onChange={(e) => setPacienteId(e.target.value)} 
-          placeholder="Ej. P-001"
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          <label htmlFor="pacienteId" style={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Paciente</label>
+          <select 
+            id="pacienteId" 
+            value={pacienteId} 
+            onChange={(e) => setPacienteId(e.target.value)}
+            style={{ padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--color-border)' }}
+          >
+            <option value="">Selecciona un paciente</option>
+            {pacientes.map(p => (
+              <option key={p.id} value={p.id}>{p.nombre}</option>
+            ))}
+          </select>
+        </div>
 
-        <Input 
-          id="medicoId"
-          label="ID Médico"
-          type="text" 
-          value={medicoId} 
-          onChange={(e) => setMedicoId(e.target.value)} 
-          placeholder="Ej. M-001"
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          <label htmlFor="medicoId" style={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Médico</label>
+          <select 
+            id="medicoId" 
+            value={medicoId} 
+            onChange={(e) => setMedicoId(e.target.value)}
+            style={{ padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--color-border)' }}
+          >
+            <option value="">Selecciona un médico</option>
+            {medicos.map(m => (
+              <option key={m.id} value={m.id}>{m.nombre}</option>
+            ))}
+          </select>
+        </div>
 
-        <Input 
-          id="fechaHora"
-          label="Fecha y Hora"
-          type="datetime-local" 
-          value={fechaHora} 
-          onChange={(e) => setFechaHora(e.target.value)} 
-        />
+        <Input id="fechaHora" label="Fecha y Hora" type="datetime-local" value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} />
 
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-          <Button type="submit">Guardar</Button>
-          <Button variant="secondary" onClick={onCancelar}>Cerrar</Button>
+          <Button type="submit" disabled={guardando}>
+            {guardando ? 'Guardando...' : 'Guardar'}
+          </Button>
+          <Button variant="secondary" onClick={onCancelar} disabled={guardando}>
+            Cerrar
+          </Button>
         </div>
 
       </form>
