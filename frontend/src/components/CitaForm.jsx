@@ -2,11 +2,13 @@ import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
 import Input from './Input'
 import Button from './Button'
+import { CalendarPlus, X } from 'lucide-react'
 
 function CitaForm({ onGuardar, onCancelar }) {
   const [pacienteId, setPacienteId] = useState('')
   const [medicoId, setMedicoId] = useState('')
   const [fechaHora, setFechaHora] = useState('')
+  const [motivo, setMotivo] = useState('')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   
@@ -54,7 +56,7 @@ function CitaForm({ onGuardar, onCancelar }) {
     setGuardando(true)
     setError('')
 
-    const respuesta = await onGuardar({ pacienteId, medicoId, fechaHora })
+    const respuesta = await onGuardar({ pacienteId, medicoId, fechaHora, motivo: motivo.trim() })
     
     if (!respuesta.exito) {
       setError(respuesta.mensaje)
@@ -62,6 +64,7 @@ function CitaForm({ onGuardar, onCancelar }) {
       setPacienteId('')
       setMedicoId('')
       setFechaHora('')
+      setMotivo('')
     }
     
     enviandoRef.current = false
@@ -109,12 +112,13 @@ function CitaForm({ onGuardar, onCancelar }) {
         </div>
 
         <Input id="fechaHora" label="Fecha y Hora" type="datetime-local" value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} />
+        <Input id="motivo" label="Motivo de consulta" type="text" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. Consulta general"/>
 
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-          <Button type="submit" disabled={guardando}>
+          <Button type="submit" icon={CalendarPlus} disabled={guardando}>
             {guardando ? 'Guardando...' : 'Guardar'}
           </Button>
-          <Button variant="secondary" onClick={onCancelar} disabled={guardando}>
+          <Button variant="secondary" icon={X} onClick={onCancelar} disabled={guardando}>
             Cerrar
           </Button>
         </div>
