@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react'
 import Table from '../../components/Table'
 import { getCitas } from '../../services/citaService'
+import { listarPacientes } from '../../services/pacienteService'
+import { CalendarCheck } from 'lucide-react'
 
 function Agenda() {
   const [citas, setCitas] = useState([])
+  const [pacientes, setPacientes] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
 
@@ -13,8 +16,13 @@ function Agenda() {
       setError('')
       try {
         // El backend ya filtra por el JWT, no necesitamos enviar el medicoId
-        const data = await getCitas()
-        setCitas(data)
+        const [datosCitas, datosPacientes] = await Promise.all([
+          getCitas(),
+          listarPacientes()
+        ])
+
+        setCitas(datosCitas)
+        setPacientes(datosPacientes)
       } catch (err) {
         if (err.response?.status === 401 || err.response?.status === 403) {
           setError('No tienes autorización para ver tu agenda.')
@@ -33,10 +41,21 @@ function Agenda() {
     { 
       key: 'paciente', 
       label: 'Paciente',
-      // Fallback para mostrar un texto claro si no viene el nombre
-      render: (_, cita) => cita.paciente?.nombre || `ID: ${cita.pacienteId}` 
+      render: (_, cita) => {
+        const paciente = pacientes.find(p => p.id === cita.pacienteId)
+
+        return paciente
+          ? [paciente.nombre, paciente.apellidoPaterno, paciente.apellidoMaterno]
+              .filter(Boolean)
+              .join(' ')
+      : `ID: ${cita.pacienteId}`
+      }
     },
-    { key: 'motivo', label: 'Motivo consulta' },
+    { 
+      key: 'motivo',
+      label: 'Motivo consulta',
+      render: (motivo) => motivo || 'No especificado'
+    },
     { 
       key: 'estado', 
       label: 'Estado',
@@ -47,7 +66,7 @@ function Agenda() {
   return (
     <>
       {/* Punto 6: Título actualizado */}
-      <h2>Mi agenda médica</h2>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}> <CalendarCheck size={24} aria-hidden="true" />Mi agenda médica</h2>
 
       {error && <p style={{ color: 'var(--color-error)' }}>{error}</p>}
 

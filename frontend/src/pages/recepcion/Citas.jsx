@@ -4,9 +4,14 @@ import CitaForm from '../../components/CitaForm'
 import Input from '../../components/Input'
 import Button from '../../components/Button'
 import { getCitas, crearCita, cancelarCita } from '../../services/citaService'
+import { listarPacientes } from '../../services/pacienteService'
+import { listarMedicos } from '../../services/medicoService'
+import { CalendarDays, CalendarPlus, CalendarX, Search } from 'lucide-react'
 
 function Citas() {
   const [citas, setCitas] = useState([])
+  const [pacientes, setPacientes] = useState([])
+  const [medicos, setMedicos] = useState([])
   const [cargando, setCargando] = useState(true)
   const [errorGlobal, setErrorGlobal] = useState('')
   const [fecha, setFecha] = useState('')
@@ -21,10 +26,19 @@ function Citas() {
     let activo = true;
     const cargarInicial = async () => {
       try {
-        const data = await getCitas()
-        if (activo) setCitas(data)
+        const [datosCitas, datosPacientes, datosMedicos] = await Promise.all([
+          getCitas(),
+          listarPacientes(),
+          listarMedicos()
+        ])
+
+        if (activo) {
+          setCitas(datosCitas)
+          setPacientes(datosPacientes)
+          setMedicos(datosMedicos)
+        }
       } catch {
-        if (activo) setErrorGlobal('Error al cargar las citas.')
+        if (activo) setErrorGlobal('Error al cargar las citas, pacientes o médicos.')
       } finally {
         if (activo) setCargando(false)
       }
@@ -44,8 +58,13 @@ function Citas() {
 
   const citasFiltradas = citas.filter((cita) => {
     const cumpleFecha = !fecha || cita.fechaHora.startsWith(fecha)
-    const nombreMedico = cita.medico?.nombre || cita.medicoId || ''
-    const cumpleMedico = !medico || nombreMedico.toLowerCase().includes(medico.toLowerCase())
+    const medicoEncontrado = medicos.find(m => m.id === cita.medicoId)
+    const nombreMedico = medicoEncontrado
+      ? [medicoEncontrado.nombre, medicoEncontrado.apellidoPaterno, medicoEncontrado.apellidoMaterno]
+          .filter(Boolean).join(' ')
+      : cita.medicoId || ''
+    const cumpleMedico = nombreMedico.toLowerCase().includes(medico.trim().toLowerCase())
+
     return cumpleFecha && cumpleMedico
   })
 
@@ -78,8 +97,30 @@ function Citas() {
 
   const columnas = [
     { key: 'fechaHora', label: 'Fecha y Hora' },
-    { key: 'paciente', label: 'Paciente', render: (_, cita) => cita.paciente?.nombre || `ID: ${cita.pacienteId}` },
-    { key: 'medico', label: 'Médico', render: (_, cita) => cita.medico?.nombre || `ID: ${cita.medicoId}` },
+    { 
+      key: 'paciente',
+      label: 'Paciente',
+      render: (_, cita) => {
+        const paciente = pacientes.find(p => p.id === cita.pacienteId)
+        return paciente
+          ? [paciente.nombre, paciente.apellidoPaterno, paciente.apellidoMaterno]
+              .filter(Boolean)
+              .join(' ')
+          : `ID: ${cita.pacienteId}`
+      }
+    },
+    { 
+      key: 'medico',
+      label: 'Médico',
+      render: (_, cita) => {
+        const medicoEncontrado = medicos.find(m => m.id === cita.medicoId)
+        return medicoEncontrado
+          ? [medicoEncontrado.nombre, medicoEncontrado.apellidoPaterno, medicoEncontrado.apellidoMaterno]
+              .filter(Boolean)
+              .join(' ')
+          : `ID: ${cita.medicoId}`
+      }
+    },
     { key: 'estado', label: 'Estado', render: (estado) => estado.charAt(0) + estado.slice(1).toLowerCase() },
     {
       key: 'acciones',
@@ -88,7 +129,7 @@ function Citas() {
       render: (_, cita) => esMedico ? null : (
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           {cita.estado === 'PROGRAMADA' && (
-            <Button variant="secondary" onClick={() => handleCancelarCita(cita.id)}>
+            <Button variant="secondary" icon={CalendarX} onClick={() => handleCancelarCita(cita.id)}>
               Cancelar
             </Button>
           )}
@@ -99,15 +140,20 @@ function Citas() {
 
   return (
     <>
+      <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <CalendarDays size={24} aria-hidden="true" />
+        Gestión de Citas
+      </h2>
+
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
         <div style={{ display: 'flex', gap: '1rem' }}>
-          <Input id="filtroFecha" label="Filtrar por fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-          <Input id="filtroMedico" label="Filtrar por médico" type="text" value={medico} onChange={(e) => setMedico(e.target.value)} />
+          <Input id="filtroFecha" label="Filtrar por fecha" type="date" icon={CalendarDays} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+          <Input id="filtroMedico" label="Filtrar por médico" type="text" icon={Search} value={medico} onChange={(e) => setMedico(e.target.value)} />
         </div>
         {/* Punto: Ocultar botón de nueva cita para médicos */}
         {!esMedico && (
-          <Button onClick={() => setMostrarFormulario(!mostrarFormulario)}>
-            {mostrarFormulario ? 'Ocultar Formulario' : '+ Nueva Cita'}
+          <Button icon={CalendarPlus} onClick={() => setMostrarFormulario(!mostrarFormulario)}>
+            {mostrarFormulario ? 'Ocultar Formulario' : 'Nueva Cita'}
           </Button>
         )}
       </div>
