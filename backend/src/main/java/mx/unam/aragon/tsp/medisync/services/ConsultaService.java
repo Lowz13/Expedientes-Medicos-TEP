@@ -13,6 +13,9 @@ import mx.unam.aragon.tsp.medisync.models.Medico;
 import mx.unam.aragon.tsp.medisync.repositories.ConsultaRepository;
 import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
 import mx.unam.aragon.tsp.medisync.repositories.PacienteRepository;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class ConsultaService {
@@ -87,8 +90,29 @@ public class ConsultaService {
     }
 
     public List<Consulta> obtenerHistorialPorPaciente(String pacienteId) {
-        return consultaRepository.findByPacienteId(pacienteId);
-    }
+        List<Consulta> historial =
+                consultaRepository.findByPacienteId(pacienteId);
+
+        for (Consulta consulta : historial) {
+            if (consulta.getMedicoId() != null) {
+                 medicoRepository.findById(consulta.getMedicoId())
+                       .ifPresent(medico -> {
+                           String nombreCompleto = Stream.of(
+                                   medico.getNombre(),
+                                   medico.getApellidoPaterno(),
+                                   medico.getApellidoMaterno()
+                           )
+                           .filter(Objects::nonNull)
+                           .filter(nombre -> !nombre.isBlank())
+                           .collect(Collectors.joining(" "));
+
+                           consulta.setMedicoNombre(nombreCompleto);
+                      });
+            }
+        }
+
+        return historial;
+  }
 
     public Optional<Consulta> obtenerConsultaPorId(String id) {
         return consultaRepository.findById(id);

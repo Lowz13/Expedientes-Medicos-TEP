@@ -1,60 +1,134 @@
 import { useState, useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import Table from '../../components/Table'
-
-const historialMock = [
-  { id: '1', fecha: '2026-10-15', medico: 'Dr. Martínez', motivo: 'Dolor de cabeza', diagnostico: 'Migraña', tratamiento: 'Reposo' },
-  { id: '2', fecha: '2026-09-02', medico: 'Dra. García', motivo: 'Revisión anual', diagnostico: 'Paciente sano', tratamiento: 'Ninguno' },
-  { id: '3', fecha: '2026-07-20', medico: 'Dr. Martínez', motivo: 'Dolor abdominal', diagnostico: 'Gastritis leve', tratamiento: 'Omeprazol' }
-]
+import { listarPacientes } from '../../services/pacienteService'
+import { getConsultas } from '../../services/consultaService'
+import { formatearFechaHora } from '../../utils/formatoFecha' 
 
 function Historial() {
-  const [historial, setHistorial] = useState([])
-  const [cargando, setCargando] = useState(true)
+  const location = useLocation()
+  const pacienteIdRecibido = location.state?.pacienteId || ''
+  const mensajeExito = location.state?.mensajeExito || ''
+
+  const [pacientes, setPacientes] = useState([])
+  const [pacienteId, setPacienteId] = useState(pacienteIdRecibido)
+  
+  const [resultado, setResultado] = useState(null)
+  const [cargando, setCargando] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    setTimeout(() => {
-      setHistorial(historialMock)
-      setCargando(false)
-    }, 300)
+    const cargarPacientes = async () => {
+      try {
+        const data = await listarPacientes()
+        setPacientes(data)
+      } catch {
+        setError('Error al cargar la lista de pacientes.')
+      }
+    }
+    cargarPacientes()
   }, [])
 
+  useEffect(() => {
+    if (!pacienteId) {
+      return
+    }
+
+    let activo = true 
+
+    const cargarHistorial = async () => {
+      setCargando(true)
+      setError('')
+      try {
+        const data = await getConsultas(pacienteId)
+        if (activo) {
+          setResultado({ pacienteId, data })
+        }
+      } catch (err) {
+        if (activo) {
+          if (err.response?.status === 401 || err.response?.status === 403) {
+            setError('No tienes autorización para ver el historial clínico.')
+          } else {
+            setError('Error al cargar el historial. Revisa la conexión.')
+          }
+        }
+      } finally {
+        if (activo) setCargando(false)
+      }
+    }
+
+    cargarHistorial()
+
+    return () => { activo = false }
+  }, [pacienteId])
+
   const columnas = [
-    { key: 'fecha', label: 'Fecha' },
-    { key: 'medico', label: 'Médico' },
-    { key: 'motivo', label: 'Motivo de consulta' },
+    { 
+      key: 'fechaConsulta', 
+      label: 'Fecha y Hora', 
+      render: (_, item) => formatearFechaHora(item.fechaConsulta) 
+    },
+    { 
+      key: 'medicoId', 
+      label: 'Médico',
+      render: (_, item) => item.medicoNombre || `ID: ${item.medicoId}`
+    },
     { key: 'diagnostico', label: 'Diagnóstico' },
     { key: 'tratamiento', label: 'Tratamiento' },
+    { key: 'notasMedicas', label: 'Notas Médicas' },
   ]
 
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-        <h2>Historial clínico del paciente</h2>
+      <div style={{ marginBottom: '1rem' }}>
+        <h2>Historial clínico</h2>
       </div>
 
-      {/* NUEVO: Aviso visual de datos de demostración */}
-      <div style={{ 
-        backgroundColor: '#fff3cd', 
-        color: '#856404', 
-        padding: '0.75rem', 
-        borderRadius: '4px', 
-        marginBottom: '1rem',
-        border: '1px solid #ffeeba',
-        fontSize: '0.9rem'
-      }}>
-        <strong>Nota:</strong> Los datos mostrados a continuación son de demostración. La conexión real con la base de datos se realizará en la tarea FB-06.
+      {mensajeExito && (
+       <div style={{
+         padding: '1rem',
+         backgroundColor: '#d4edda',
+         color: '#155724',
+         borderRadius: '4px',
+         marginBottom: '1rem'
+       }}>
+         {mensajeExito}
+       </div>
+     )}
+
+      <div style={{ marginBottom: '1.5rem', maxWidth: '400px' }}>
+        <label htmlFor="pacienteHistorial" style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>
+          Selecciona un Paciente:
+        </label>
+        <select
+          id="pacienteHistorial"
+          value={pacienteId}
+          onChange={(e) => {
+            setResultado(null)
+            setError('')
+            setPacienteId(e.target.value)
+          }}
+          style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--color-border)' }}
+        >
+          <option value="">-- Selecciona un paciente --</option>
+          {pacientes.map((p) => (
+            <option key={p.id} value={p.id}>{p.nombre} {p.apellido || ''}</option>
+          ))}
+        </select>
       </div>
 
-      <p style={{ marginBottom: '1rem', color: 'var(--color-muted)' }}>
-        Consulta el expediente médico y las notas de consultas anteriores.
-      </p>
+      {error && <p style={{ color: 'var(--color-error)' }}>{error}</p>}
 
-      {cargando ? (
+      {!pacienteId ? (
+        <p style={{ color: 'var(--color-muted)', fontStyle: 'italic' }}>
+          Selecciona un paciente para cargar su historial clínico.
+        </p>
+      ) : error ? null : cargando || resultado?.pacienteId !== pacienteId ? (
         <p>Cargando historial...</p>
       ) : (
         <Table
           columns={columnas}
-          data={historial}
+          data={resultado.data}
           emptyMessage="Este paciente no tiene consultas registradas."
         />
       )}
