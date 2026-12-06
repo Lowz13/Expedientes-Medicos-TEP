@@ -3,6 +3,7 @@ package mx.unam.aragon.tsp.medisync.models;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.LocalDateTime;
+import org.springframework.data.annotation.Transient;
 
 @Document(collection = "consultas") // Define el nombre de la colección en MongoDB
 public class Consulta {
@@ -12,6 +13,8 @@ public class Consulta {
     
     private String pacienteId;   // ID del paciente al que pertenece la consulta
     private String medicoId;     // ID del médico que realizó la consulta
+    @Transient
+    private String medicoNombre;
     private String citaId;       // ID de la cita asociada a esta consulta (si aplica)
     private LocalDateTime fechaConsulta; // Fecha y hora en que se llevó a cabo
     private String diagnostico;  // Diagnóstico médico
@@ -56,5 +59,6 @@ public class Consulta {
     public String getNotasMedicas() { return notasMedicas; }
     public void setNotasMedicas(String notasMedicas) { this.notasMedicas = notasMedicas; }
 
-   
+    public String getMedicoNombre() {return medicoNombre; }
+    public void setMedicoNombre(String medicoNombre) { this.medicoNombre = medicoNombre; }
 }

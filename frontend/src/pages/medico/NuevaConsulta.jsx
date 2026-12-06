@@ -12,7 +12,6 @@ function NuevaConsulta() {
   const [cargandoPacientes, setCargandoPacientes] = useState(true)
   const [errorPacientes, setErrorPacientes] = useState('')
 
-  const [mensajeExito, setMensajeExito] = useState('')
   const [errorGlobal, setErrorGlobal] = useState('')
 
   useEffect(() => {
@@ -20,7 +19,7 @@ function NuevaConsulta() {
       try {
         const data = await listarPacientes()
         setPacientes(data)
-      } catch (err) {
+      } catch {
         setErrorPacientes('Error al cargar la lista de pacientes.')
       } finally {
         setCargandoPacientes(false)
@@ -30,6 +29,7 @@ function NuevaConsulta() {
   }, [])
 
   const handleGuardarConsulta = async (datosConsulta) => {
+    setErrorGlobal('')
     try {
       const sesion = JSON.parse(sessionStorage.getItem('medisync_sesion') || '{}')
       const medicoId = sesion.medicoId || sesion.usuarioId 
@@ -46,11 +46,13 @@ function NuevaConsulta() {
 
       await crearConsulta(payload)
       
-      setMensajeExito('Consulta registrada correctamente. Redirigiendo al historial...')
-      
-      setTimeout(() => {
-        navigate('/historial', { state: { pacienteId } })
-      }, 1500)
+      navigate('/historial', {
+        state: {
+          pacienteId,
+          mensajeExito: 'Consulta registrada correctamente.'
+        },
+        replace: true
+      })
       
       return true 
     } catch (err) {
@@ -73,12 +75,6 @@ function NuevaConsulta() {
         <h2>Nueva Consulta Médica</h2>
       </div>
 
-      {mensajeExito && (
-        <div style={{ padding: '1rem', backgroundColor: '#d4edda', color: '#155724', borderRadius: '4px', marginBottom: '1rem' }}>
-          {mensajeExito}
-        </div>
-      )}
-      
       {errorGlobal && (
         <div style={{ padding: '1rem', backgroundColor: '#f8d7da', color: '#721c24', borderRadius: '4px', marginBottom: '1rem' }}>
           {errorGlobal}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Input from './Input'
 import Button from './Button'
+import { SaveCheck, X } from 'lucide-react'
 
 function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
   const [diagnostico, setDiagnostico] = useState('')
@@ -42,7 +43,7 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
         setTratamiento('')
         setObservaciones('')
       }
-    } catch (err) {
+    } catch {
       setError('Ocurrió un error al guardar la consulta.')
     } finally {
       setGuardando(false)
@@ -98,10 +99,10 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
         </div>
 
         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-          <Button type="submit" disabled={guardando}>
+          <Button type="submit" icon={SaveCheck} disabled={guardando}>
             {guardando ? 'Guardando...' : 'Guardar Consulta'}
           </Button>
-          <Button variant="secondary" onClick={handleCancelarClick} disabled={guardando}>
+          <Button type="button" icon={X} variant="secondary" onClick={handleCancelarClick} disabled={guardando}>
             Cancelar
           </Button>
         </div>

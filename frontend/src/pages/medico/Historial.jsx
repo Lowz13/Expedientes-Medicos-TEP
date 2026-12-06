@@ -8,11 +8,12 @@ import { formatearFechaHora } from '../../utils/formatoFecha'
 function Historial() {
   const location = useLocation()
   const pacienteIdRecibido = location.state?.pacienteId || ''
+  const mensajeExito = location.state?.mensajeExito || ''
 
   const [pacientes, setPacientes] = useState([])
   const [pacienteId, setPacienteId] = useState(pacienteIdRecibido)
   
-  const [historial, setHistorial] = useState([])
+  const [resultado, setResultado] = useState(null)
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
 
@@ -21,7 +22,7 @@ function Historial() {
       try {
         const data = await listarPacientes()
         setPacientes(data)
-      } catch (err) {
+      } catch {
         setError('Error al cargar la lista de pacientes.')
       }
     }
@@ -30,7 +31,6 @@ function Historial() {
 
   useEffect(() => {
     if (!pacienteId) {
-      setHistorial([])
       return
     }
 
@@ -41,7 +41,9 @@ function Historial() {
       setError('')
       try {
         const data = await getConsultas(pacienteId)
-        if (activo) setHistorial(data)
+        if (activo) {
+          setResultado({ pacienteId, data })
+        }
       } catch (err) {
         if (activo) {
           if (err.response?.status === 401 || err.response?.status === 403) {
@@ -69,7 +71,7 @@ function Historial() {
     { 
       key: 'medicoId', 
       label: 'Médico',
-      render: (_, item) => item.medico?.nombre || `ID: ${item.medicoId}` 
+      render: (_, item) => item.medicoNombre || `ID: ${item.medicoId}`
     },
     { key: 'diagnostico', label: 'Diagnóstico' },
     { key: 'tratamiento', label: 'Tratamiento' },
@@ -82,6 +84,18 @@ function Historial() {
         <h2>Historial clínico</h2>
       </div>
 
+      {mensajeExito && (
+       <div style={{
+         padding: '1rem',
+         backgroundColor: '#d4edda',
+         color: '#155724',
+         borderRadius: '4px',
+         marginBottom: '1rem'
+       }}>
+         {mensajeExito}
+       </div>
+     )}
+
       <div style={{ marginBottom: '1.5rem', maxWidth: '400px' }}>
         <label htmlFor="pacienteHistorial" style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>
           Selecciona un Paciente:
@@ -89,7 +103,11 @@ function Historial() {
         <select
           id="pacienteHistorial"
           value={pacienteId}
-          onChange={(e) => setPacienteId(e.target.value)}
+          onChange={(e) => {
+            setResultado(null)
+            setError('')
+            setPacienteId(e.target.value)
+          }}
           style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--color-border)' }}
         >
           <option value="">-- Selecciona un paciente --</option>
@@ -105,12 +123,12 @@ function Historial() {
         <p style={{ color: 'var(--color-muted)', fontStyle: 'italic' }}>
           Selecciona un paciente para cargar su historial clínico.
         </p>
-      ) : cargando ? (
+      ) : error ? null : cargando || resultado?.pacienteId !== pacienteId ? (
         <p>Cargando historial...</p>
       ) : (
         <Table
           columns={columnas}
-          data={historial}
+          data={resultado.data}
           emptyMessage="Este paciente no tiene consultas registradas."
         />
       )}
