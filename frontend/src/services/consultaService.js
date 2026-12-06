@@ -1,34 +1,17 @@
-import axios from 'axios'
+import apiClient from './apiClient'
 
-const api = axios.create({
-  baseURL: 'http://localhost:8080/api',
-})
-
-// Interceptor para inyectar el token automáticamente
-api.interceptors.request.use((config) => {
-  const sesionGuardada = sessionStorage.getItem('medisync_sesion')
-  if (sesionGuardada) {
-    try {
-      const sesion = JSON.parse(sesionGuardada)
-      if (sesion.token) {
-        config.headers.Authorization = `Bearer ${sesion.token}`
-      }
-    } catch (e) {
-      console.error('Error al leer la sesión', e)
-    }
+// 1. Obtener el historial de un paciente específico
+export async function getConsultas(pacienteId) {
+  if (!pacienteId) {
+    throw new Error('Se requiere un pacienteId válido.')
   }
-  return config
-})
-
-// 1. Obtener el historial de consultas (del médico o del paciente)
-export async function getConsultas(pacienteId = '') {
-  const url = pacienteId ? `/consultas?pacienteId=${pacienteId}` : '/consultas'
-  const response = await api.get(url)
+  // Usamos el endpoint exacto que indicó la revisora
+  const response = await apiClient.get(`/consultas/paciente/${encodeURIComponent(pacienteId)}`)
   return response.data
 }
 
 // 2. Registrar una nueva consulta
 export async function crearConsulta(consultaData) {
-  const response = await api.post('/consultas', consultaData)
+  const response = await apiClient.post('/consultas', consultaData)
   return response.data
 }

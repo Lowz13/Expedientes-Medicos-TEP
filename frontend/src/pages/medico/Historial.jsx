@@ -1,50 +1,111 @@
 import { useState, useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import Table from '../../components/Table'
+import { listarPacientes } from '../../services/pacienteService'
 import { getConsultas } from '../../services/consultaService'
+import { formatearFechaHora } from '../../utils/formatoFecha' 
 
 function Historial() {
+  const location = useLocation()
+  const pacienteIdRecibido = location.state?.pacienteId || ''
+
+  const [pacientes, setPacientes] = useState([])
+  const [pacienteId, setPacienteId] = useState(pacienteIdRecibido)
+  
   const [historial, setHistorial] = useState([])
-  const [cargando, setCargando] = useState(true)
+  const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
+    const cargarPacientes = async () => {
+      try {
+        const data = await listarPacientes()
+        setPacientes(data)
+      } catch (err) {
+        setError('Error al cargar la lista de pacientes.')
+      }
+    }
+    cargarPacientes()
+  }, [])
+
+  useEffect(() => {
+    if (!pacienteId) {
+      setHistorial([])
+      return
+    }
+
+    let activo = true 
+
     const cargarHistorial = async () => {
       setCargando(true)
       setError('')
       try {
-        const data = await getConsultas()
-        setHistorial(data)
+        const data = await getConsultas(pacienteId)
+        if (activo) setHistorial(data)
       } catch (err) {
-        // Verificamos si es un error de autorización (401/403)
-        if (err.response?.status === 401 || err.response?.status === 403) {
-          setError('No tienes autorización para ver el historial clínico.')
-        } else {
-          setError('Error al cargar el historial. Revisa la conexión con el servidor.')
+        if (activo) {
+          if (err.response?.status === 401 || err.response?.status === 403) {
+            setError('No tienes autorización para ver el historial clínico.')
+          } else {
+            setError('Error al cargar el historial. Revisa la conexión.')
+          }
         }
       } finally {
-        setCargando(false)
+        if (activo) setCargando(false)
       }
     }
+
     cargarHistorial()
-  }, [])
+
+    return () => { activo = false }
+  }, [pacienteId])
 
   const columnas = [
-    { key: 'fecha', label: 'Fecha' },
-    { key: 'medico', label: 'Médico', render: (_, item) => item.medico?.nombre || item.medicoId },
-    { key: 'motivo', label: 'Motivo de consulta' },
+    { 
+      key: 'fechaConsulta', 
+      label: 'Fecha y Hora', 
+      render: (_, item) => formatearFechaHora(item.fechaConsulta) 
+    },
+    { 
+      key: 'medicoId', 
+      label: 'Médico',
+      render: (_, item) => item.medico?.nombre || `ID: ${item.medicoId}` 
+    },
     { key: 'diagnostico', label: 'Diagnóstico' },
     { key: 'tratamiento', label: 'Tratamiento' },
+    { key: 'notasMedicas', label: 'Notas Médicas' },
   ]
 
   return (
     <>
       <div style={{ marginBottom: '1rem' }}>
-        <h2>Historial clínico del paciente</h2>
+        <h2>Historial clínico</h2>
+      </div>
+
+      <div style={{ marginBottom: '1.5rem', maxWidth: '400px' }}>
+        <label htmlFor="pacienteHistorial" style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>
+          Selecciona un Paciente:
+        </label>
+        <select
+          id="pacienteHistorial"
+          value={pacienteId}
+          onChange={(e) => setPacienteId(e.target.value)}
+          style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--color-border)' }}
+        >
+          <option value="">-- Selecciona un paciente --</option>
+          {pacientes.map((p) => (
+            <option key={p.id} value={p.id}>{p.nombre} {p.apellido || ''}</option>
+          ))}
+        </select>
       </div>
 
       {error && <p style={{ color: 'var(--color-error)' }}>{error}</p>}
 
-      {cargando ? (
+      {!pacienteId ? (
+        <p style={{ color: 'var(--color-muted)', fontStyle: 'italic' }}>
+          Selecciona un paciente para cargar su historial clínico.
+        </p>
+      ) : cargando ? (
         <p>Cargando historial...</p>
       ) : (
         <Table

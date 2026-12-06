@@ -7,33 +7,48 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
   const [tratamiento, setTratamiento] = useState('')
   const [observaciones, setObservaciones] = useState('')
   const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     
+    if (guardando) return
+
+    if (!pacienteId) {
+      setError('Debes seleccionar un paciente primero.')
+      return
+    }
+
     if (!diagnostico.trim() || !tratamiento.trim()) {
       setError('El diagnóstico y el tratamiento son obligatorios.')
       return
     }
 
-    const exito = onGuardar({ 
-      pacienteId, 
-      diagnostico, 
-      tratamiento, 
-      observaciones 
-    })
-    
-    if (!exito) {
-      setError('Error al guardar la consulta. Intenta de nuevo.')
-    } else {
-      setDiagnostico('')
-      setTratamiento('')
-      setObservaciones('')
-      setError('')
+    setGuardando(true)
+    setError('')
+
+    try {
+      const exito = await onGuardar({ 
+        pacienteId,
+        diagnostico: diagnostico.trim(),
+        tratamiento: tratamiento.trim(),
+        notasMedicas: observaciones.trim() // Punto 3: Mapeo exacto
+      })
+      
+      if (!exito) {
+        setError('No se pudo guardar la consulta. Intenta de nuevo.')
+      } else {
+        setDiagnostico('')
+        setTratamiento('')
+        setObservaciones('')
+      }
+    } catch (err) {
+      setError('Ocurrió un error al guardar la consulta.')
+    } finally {
+      setGuardando(false)
     }
   }
 
-  // Punto 1: Limpiar formulario al cancelar
   const handleCancelarClick = () => {
     setDiagnostico('')
     setTratamiento('')
@@ -70,7 +85,7 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
 
         <div>
           <label htmlFor="observaciones" style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>
-            Observaciones
+            Notas Médicas / Observaciones
           </label>
           <textarea
             id="observaciones"
@@ -83,8 +98,12 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
         </div>
 
         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
-          <Button type="submit">Guardar Consulta</Button>
-          <Button variant="secondary" onClick={handleCancelarClick}>Cancelar</Button>
+          <Button type="submit" disabled={guardando}>
+            {guardando ? 'Guardando...' : 'Guardar Consulta'}
+          </Button>
+          <Button variant="secondary" onClick={handleCancelarClick} disabled={guardando}>
+            Cancelar
+          </Button>
         </div>
 
       </form>
