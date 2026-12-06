@@ -3,6 +3,7 @@ import Table from '../../components/Table'
 import { getCitas } from '../../services/citaService'
 import { listarPacientes } from '../../services/pacienteService'
 import { CalendarCheck } from 'lucide-react'
+import { formatearFechaHora } from '../../utils/formatoFecha'
 
 function Agenda() {
   const [citas, setCitas] = useState([])
@@ -37,7 +38,7 @@ function Agenda() {
   }, [])
 
   const columnas = [
-    { key: 'fechaHora', label: 'Fecha y Hora' },
+    { key: 'fechaHora', label: 'Fecha y Hora', render: (fechaHora) => formatearFechaHora(fechaHora), },
     { 
       key: 'paciente', 
       label: 'Paciente',

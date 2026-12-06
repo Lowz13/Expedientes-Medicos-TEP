@@ -7,6 +7,7 @@ import { getCitas, crearCita, cancelarCita } from '../../services/citaService'
 import { listarPacientes } from '../../services/pacienteService'
 import { listarMedicos } from '../../services/medicoService'
 import { CalendarDays, CalendarPlus, CalendarX, Search } from 'lucide-react'
+import { formatearFechaHora } from '../../utils/formatoFecha'
 
 function Citas() {
   const [citas, setCitas] = useState([])
@@ -96,7 +97,7 @@ function Citas() {
   }
 
   const columnas = [
-    { key: 'fechaHora', label: 'Fecha y Hora' },
+    { key: 'fechaHora', label: 'Fecha y Hora', render: (fechaHora) => formatearFechaHora(fechaHora), },
     { 
       key: 'paciente',
       label: 'Paciente',
