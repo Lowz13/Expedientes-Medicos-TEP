@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.ByteArrayInputStream;
 import java.util.List;
+import org.springframework.security.core.Authentication;
 
 @RestController
 @RequestMapping("/api/consultas") // Ruta base para todas las peticiones de consultas
@@ -30,8 +31,14 @@ public class ConsultaController {
     // Únicamente el MEDICO puede registrar consultas clínicas
     @PostMapping
     @PreAuthorize("hasRole('MEDICO')")
-    public ResponseEntity<Consulta> crearConsulta(@RequestBody Consulta consulta) {
-        Consulta nuevaConsulta = consultaService.crearConsulta(consulta);
+    public ResponseEntity<Consulta> crearConsulta(
+           @RequestBody Consulta consulta,
+           Authentication authentication) {
+
+        String usuarioId = authentication.getName();
+
+        Consulta nuevaConsulta = consultaService.crearConsulta(
+            consulta, usuarioId);
         return new ResponseEntity<>(nuevaConsulta, HttpStatus.CREATED);
     }
 
