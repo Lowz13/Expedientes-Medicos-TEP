@@ -7,6 +7,7 @@ const menuItems = {
     { label: 'Pacientes', path: '/pacientes', icon: UsersRound },
     { label: 'Médicos', path: '/medicos', icon: Stethoscope },
     { label: 'Citas', path: '/citas', icon: CalendarDays },
+    { label: 'Historial clínico', path: '/historial', icon: ClipboardList },
     { label: 'Usuarios', path: '/usuarios', icon: UserCog },
   ],
   RECEPCIONISTA: [

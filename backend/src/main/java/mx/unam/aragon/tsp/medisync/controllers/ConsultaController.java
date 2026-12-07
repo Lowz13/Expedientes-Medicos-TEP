@@ -43,18 +43,18 @@ public class ConsultaController {
     }
 
     // GET: Consultar el historial clínico de un paciente específico por su ID
-    // Únicamente el MEDICO puede consultar el historial clínico
+    // Únicamente el MEDICO y ADMIN puede consultar el historial clínico
     @GetMapping("/paciente/{pacienteId}")
-    @PreAuthorize("hasRole('MEDICO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MEDICO')")
     public ResponseEntity<List<Consulta>> obtenerHistorialPorPaciente(@PathVariable String pacienteId) {
         List<Consulta> historial = consultaService.obtenerHistorialPorPaciente(pacienteId);
         return ResponseEntity.ok(historial);
     }
 
     // GET: Consultar una consulta individual por su ID único
-    // Únicamente el MEDICO puede consultar la consulta
+    // Únicamente el MEDICO y ADMIN puede consultar la consulta
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('MEDICO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MEDICO')")
     public ResponseEntity<Consulta> obtenerConsultaPorId(@PathVariable String id) {
         return consultaService.obtenerConsultaPorId(id)
                 .map(ResponseEntity::ok)
@@ -62,9 +62,9 @@ public class ConsultaController {
     }
 
     // GET: Descargar el reporte PDF de una consulta específica
-    // Únicamente el MEDICO puede descargar el reporte PDF
+    // Únicamente el MEDICO y ADMIN puede descargar el reporte PDF
     @GetMapping("/{id}/pdf")
-    @PreAuthorize("hasRole('MEDICO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MEDICO')")
     public ResponseEntity<org.springframework.core.io.InputStreamResource> descargarReportePdf(@PathVariable String id) {
         // Se busca la consulta; si no existe, se lanza una excepción
         Consulta consulta = consultaService.obtenerConsultaPorId(id)
