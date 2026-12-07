@@ -80,7 +80,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/consultas/**").hasRole("MEDICO")
 
                 // Archivos clínicos: ADMIN y MEDICO
-                .requestMatchers("/api/archivos/**").hasAnyRole("ADMIN", "MEDICO")
+                // Escitura de archivos clínicos:MEDICO
+                .requestMatchers(HttpMethod.GET, "/api/archivos/**").hasAnyRole("ADMIN", "MEDICO")
+                .requestMatchers("/api/archivos/**").hasRole("MEDICO")
 
                 .anyRequest().authenticated()
             )

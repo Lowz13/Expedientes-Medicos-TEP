@@ -1,37 +1,50 @@
 import apiClient from './apiClient'
 
-// Tipos de archivo permitidos (Criterio de aceptación)
-const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'application/pdf']
+const TIPOS_PERMITIDOS = [
+  'image/jpeg',
+  'image/png',
+  'application/pdf',
+]
 
 export function validarArchivo(file) {
+  if (!file || file.size === 0) {
+    throw new Error('El archivo está vacío.')
+  }
+
   if (!TIPOS_PERMITIDOS.includes(file.type)) {
-    throw new Error('Tipo de archivo no admitido. Solo se permiten imágenes JPG/PNG o PDF.')
+    throw new Error('Solo se permiten archivos JPG, PNG y PDF.')
   }
-  // Límite de 5MB
+
   if (file.size > 5 * 1024 * 1024) {
-    throw new Error('El archivo excede el límite de 5MB.')
+    throw new Error('El archivo excede el límite de 5 MB.')
   }
-  return true
 }
 
-// 1. Subir un archivo vinculado a una consulta o paciente
 export async function subirArchivo(file, consultaId, pacienteId) {
   validarArchivo(file)
 
   const formData = new FormData()
-  formData.append('archivo', file)
-  
-  if (consultaId) formData.append('consultaId', consultaId)
-  if (pacienteId) formData.append('pacienteId', pacienteId)
 
-  const response = await apiClient.post('/archivos/upload', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  })
-  return response.data
+  formData.append('file', file)
+  formData.append('consultaId', consultaId)
+  formData.append('pacienteId', pacienteId)
+
+  const respuesta = await apiClient.post('/archivos/subir', formData)
+
+  return respuesta.data
 }
 
-// 2. Obtener el archivo (por su ID)
-export async function obtenerArchivo(id) {
-  const response = await apiClient.get(`/archivos/${id}`, { responseType: 'blob' })
-  return response.data
+export async function obtenerArchivo(fileName) {
+  const respuesta = await apiClient.get(
+    `/archivos/descargar/${encodeURIComponent(fileName)}`,
+    { responseType: 'blob' }
+  )
+
+  return respuesta.data
+}
+
+export async function eliminarArchivo(consultaId, fileName) {
+  await apiClient.delete(
+    `/archivos/${encodeURIComponent(consultaId)}/${encodeURIComponent(fileName)}`
+  )
 }

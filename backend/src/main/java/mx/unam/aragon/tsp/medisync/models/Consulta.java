@@ -4,6 +4,9 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.LocalDateTime;
 import org.springframework.data.annotation.Transient;
+import java.util.List;
+import java.util.ArrayList;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Document(collection = "consultas") // Define el nombre de la colección en MongoDB
 public class Consulta {
@@ -20,6 +23,8 @@ public class Consulta {
     private String diagnostico;  // Diagnóstico médico
     private String tratamiento;  // Tratamiento o receta indicada
     private String notasMedicas; // Notas adicionales u observaciones clínicas
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private List<String> archivos = new ArrayList<>();
 
     // Constructores vacíos y con parámetros
     public Consulta() {}
@@ -59,6 +64,9 @@ public class Consulta {
     public String getNotasMedicas() { return notasMedicas; }
     public void setNotasMedicas(String notasMedicas) { this.notasMedicas = notasMedicas; }
 
-    public String getMedicoNombre() {return medicoNombre; }
+    public String getMedicoNombre() { return medicoNombre; }
     public void setMedicoNombre(String medicoNombre) { this.medicoNombre = medicoNombre; }
+
+    public List<String> getArchivos() { return archivos == null ? new ArrayList<>() : archivos; }
+    public void setArchivos(List<String> archivos) { this.archivos = archivos; }
 }
