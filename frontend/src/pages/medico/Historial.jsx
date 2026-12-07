@@ -147,7 +147,7 @@ function Historial() {
             onClick={() => handleDescargarPdf(consulta.id)} 
             style={{ cursor: 'pointer', padding: '0.3rem 0.5rem', backgroundColor: 'var(--color-primary)', color: 'white', border: 'none', borderRadius: '4px' }}
           >
-            📄 Descargar PDF
+            Descargar PDF
           </button>
           
           {/* Botones de archivos (FB-07) */}
