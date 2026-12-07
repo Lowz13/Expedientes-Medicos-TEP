@@ -1,21 +1,26 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import Table from '../../components/Table'
 import { listarPacientes } from '../../services/pacienteService'
 import { getConsultas } from '../../services/consultaService'
+import { subirArchivo, obtenerArchivo } from '../../services/archivoService'
 import { formatearFechaHora } from '../../utils/formatoFecha' 
 
 function Historial() {
   const location = useLocation()
   const pacienteIdRecibido = location.state?.pacienteId || ''
-  const mensajeExito = location.state?.mensajeExito || ''
 
   const [pacientes, setPacientes] = useState([])
   const [pacienteId, setPacienteId] = useState(pacienteIdRecibido)
   
-  const [resultado, setResultado] = useState(null)
+  const [historial, setHistorial] = useState([])
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
+  
+  const [mensajeExito, setMensajeExito] = useState('')
+  const [errorArchivo, setErrorArchivo] = useState('')
+  const fileInputRef = useRef(null)
+  const [consultaSeleccionada, setConsultaSeleccionada] = useState(null)
 
   useEffect(() => {
     const cargarPacientes = async () => {
@@ -23,6 +28,7 @@ function Historial() {
         const data = await listarPacientes()
         setPacientes(data)
       } catch {
+        // Punto 1: Quitamos el 'err' que no se usaba
         setError('Error al cargar la lista de pacientes.')
       }
     }
@@ -30,6 +36,8 @@ function Historial() {
   }, [])
 
   useEffect(() => {
+    // Punto 2: Movemos el setHistorial([]) fuera del bloque síncrono
+    // Simplemente salimos si no hay paciente
     if (!pacienteId) {
       return
     }
@@ -41,9 +49,7 @@ function Historial() {
       setError('')
       try {
         const data = await getConsultas(pacienteId)
-        if (activo) {
-          setResultado({ pacienteId, data })
-        }
+        if (activo) setHistorial(data)
       } catch (err) {
         if (activo) {
           if (err.response?.status === 401 || err.response?.status === 403) {
@@ -62,6 +68,49 @@ function Historial() {
     return () => { activo = false }
   }, [pacienteId])
 
+  // Aseguramos que si no hay paciente, el historial esté vacío sin usar useEffect
+  const historialAMostrar = pacienteId ? historial : []
+
+  const handleSubirClick = (consulta) => {
+    setConsultaSeleccionada(consulta)
+    setErrorArchivo('')
+    setMensajeExito('')
+    fileInputRef.current.click()
+  }
+
+  const handleFileChange = async (event) => {
+    const file = event.target.files[0]
+    if (!file || !consultaSeleccionada) return
+
+    try {
+      await subirArchivo(file, consultaSeleccionada.id, pacienteId)
+      setMensajeExito('Archivo subido correctamente.')
+      setTimeout(() => setMensajeExito(''), 3000)
+    } catch (err) {
+      // Punto 3: Aquí sí usamos el err.message
+      setErrorArchivo(err.message || 'Error al subir el archivo.')
+    } finally {
+      event.target.value = null
+    }
+  }
+
+  const handleDescargar = async (archivoId) => {
+    try {
+      const blob = await obtenerArchivo(archivoId)
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `archivo_clinico_${archivoId}`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.URL.revokeObjectURL(url)
+    } catch {
+      // Punto 3: Quitamos el 'err' que no se usaba aquí
+      setErrorArchivo('Error al descargar el archivo.')
+    }
+  }
+
   const columnas = [
     { 
       key: 'fechaConsulta', 
@@ -71,11 +120,33 @@ function Historial() {
     { 
       key: 'medicoId', 
       label: 'Médico',
-      render: (_, item) => item.medicoNombre || `ID: ${item.medicoId}`
+      render: (_, item) => item.medico?.nombre || `ID: ${item.medicoId}` 
     },
     { key: 'diagnostico', label: 'Diagnóstico' },
     { key: 'tratamiento', label: 'Tratamiento' },
     { key: 'notasMedicas', label: 'Notas Médicas' },
+    {
+      key: 'archivos',
+      label: 'Archivos',
+      render: (_, consulta) => (
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button 
+            onClick={() => handleSubirClick(consulta)} 
+            style={{ cursor: 'pointer', padding: '0.2rem 0.5rem' }}
+          >
+            Subir
+          </button>
+          {consulta.archivoId && (
+            <button 
+              onClick={() => handleDescargar(consulta.archivoId)} 
+              style={{ cursor: 'pointer', padding: '0.2rem 0.5rem' }}
+            >
+              Descargar
+            </button>
+          )}
+        </div>
+      ),
+    },
   ]
 
   return (
@@ -84,17 +155,24 @@ function Historial() {
         <h2>Historial clínico</h2>
       </div>
 
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        onChange={handleFileChange} 
+        accept="image/jpeg, image/png, application/pdf" 
+        style={{ display: 'none' }} 
+      />
+
       {mensajeExito && (
-       <div style={{
-         padding: '1rem',
-         backgroundColor: '#d4edda',
-         color: '#155724',
-         borderRadius: '4px',
-         marginBottom: '1rem'
-       }}>
-         {mensajeExito}
-       </div>
-     )}
+        <div style={{ padding: '0.5rem', backgroundColor: '#d4edda', color: '#155724', borderRadius: '4px', marginBottom: '1rem' }}>
+          {mensajeExito}
+        </div>
+      )}
+      {errorArchivo && (
+        <div style={{ padding: '0.5rem', backgroundColor: '#f8d7da', color: '#721c24', borderRadius: '4px', marginBottom: '1rem' }}>
+          {errorArchivo}
+        </div>
+      )}
 
       <div style={{ marginBottom: '1.5rem', maxWidth: '400px' }}>
         <label htmlFor="pacienteHistorial" style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>
@@ -103,11 +181,7 @@ function Historial() {
         <select
           id="pacienteHistorial"
           value={pacienteId}
-          onChange={(e) => {
-            setResultado(null)
-            setError('')
-            setPacienteId(e.target.value)
-          }}
+          onChange={(e) => setPacienteId(e.target.value)}
           style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--color-border)' }}
         >
           <option value="">-- Selecciona un paciente --</option>
@@ -123,12 +197,12 @@ function Historial() {
         <p style={{ color: 'var(--color-muted)', fontStyle: 'italic' }}>
           Selecciona un paciente para cargar su historial clínico.
         </p>
-      ) : error ? null : cargando || resultado?.pacienteId !== pacienteId ? (
+      ) : cargando ? (
         <p>Cargando historial...</p>
       ) : (
         <Table
           columns={columnas}
-          data={resultado.data}
+          data={historialAMostrar}
           emptyMessage="Este paciente no tiene consultas registradas."
         />
       )}
