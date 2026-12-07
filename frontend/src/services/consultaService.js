@@ -2,10 +2,7 @@ import apiClient from './apiClient'
 
 // 1. Obtener el historial de un paciente específico
 export async function getConsultas(pacienteId) {
-  if (!pacienteId) {
-    throw new Error('Se requiere un pacienteId válido.')
-  }
-  // Usamos el endpoint exacto que indicó la revisora
+  if (!pacienteId) throw new Error('Se requiere un pacienteId válido.')
   const response = await apiClient.get(`/consultas/paciente/${encodeURIComponent(pacienteId)}`)
   return response.data
 }
@@ -13,5 +10,17 @@ export async function getConsultas(pacienteId) {
 // 2. Registrar una nueva consulta
 export async function crearConsulta(consultaData) {
   const response = await apiClient.post('/consultas', consultaData)
+  return response.data
+}
+
+// 3. Descargar el reporte PDF de una consulta (NUEVO)
+export async function descargarReportePdf(consultaId) {
+  if (!consultaId) throw new Error('Se requiere un ID de consulta válido.')
+  
+  // Usamos responseType: 'blob' porque el backend devuelve un archivo binario
+  const response = await apiClient.get(`/consultas/${consultaId}/pdf`, {
+    responseType: 'blob',
+  })
+  
   return response.data
 }
