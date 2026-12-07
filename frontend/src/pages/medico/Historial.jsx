@@ -15,7 +15,6 @@ function obtenerNombreVisible(archivo) {
     ''
   )
 
-  // Compatibilidad con archivos subidos anteriormente.
   if (/^[0-9a-f-]{36}\.(pdf|jpg|png)$/i.test(nombre)) {
     return `Archivo_${nombre.slice(0, 8)}.${nombre.split('.').pop()}`
   }
@@ -63,7 +62,7 @@ function Historial() {
   const [errorArchivo, setErrorArchivo] = useState('')
   const [procesando, setProcesando] = useState(false)
   
-  // NUEVO (FB-08): Estado para el botón de PDF
+  // Estado para el botón de PDF
   const [descargandoPdf, setDescargandoPdf] = useState(null)
 
   const fileInputRef = useRef(null)
@@ -108,13 +107,9 @@ function Historial() {
       } catch (err) {
         if (activo) {
           if ([401, 403].includes(err.response?.status)) {
-            setError(
-              'No tienes autorización para ver el historial clínico.'
-            )
+            setError('No tienes autorización para ver el historial clínico.')
           } else {
-            setError(
-              'Error al cargar el historial. Revisa la conexión.'
-            )
+            setError('Error al cargar el historial. Revisa la conexión.')
           }
         }
       } finally {
@@ -198,7 +193,7 @@ function Historial() {
       })
 
       setMensajeExito('Archivo subido correctamente.')
-      } catch (err) {
+    } catch (err) {
       setErrorArchivo(
         err.response?.data?.message ||
         err.response?.data?.error ||
@@ -287,9 +282,7 @@ function Historial() {
       setMensajeExito('Archivo eliminado correctamente.')
     } catch (err) {
       if (err.response?.status === 403) {
-        setErrorArchivo(
-          'Solo puedes eliminar archivos de tus propias consultas.'
-        )
+        setErrorArchivo('Solo puedes eliminar archivos de tus propias consultas.')
       } else {
         setErrorArchivo('No se pudo eliminar el archivo.')
       }
@@ -298,12 +291,15 @@ function Historial() {
     }
   }
 
-  // --- NUEVO (FB-08): Descargar PDF ---
   const handleDescargarPdf = async (consultaId) => {
-    if (descargandoPdf === consultaId) return
+    // 1. Evitar descargas simultáneas si alguna está en proceso
+    if (descargandoPdf !== null) return
     
     setDescargandoPdf(consultaId)
-    setError('')
+    
+    // 2. Limpiar mensajes anteriores
+    setErrorArchivo('')
+    setMensajeExito('')
 
     let url
 
@@ -320,10 +316,11 @@ function Historial() {
       
       setMensajeExito('Reporte PDF descargado correctamente.')
     } catch (err) {
+      // 3. Usar setErrorArchivo en lugar de setError
       if (err.response?.status === 401 || err.response?.status === 403) {
-        setError('No tienes autorización para descargar este reporte.')
+        setErrorArchivo('No tienes autorización para descargar este reporte.')
       } else {
-        setError('Error al descargar el reporte PDF.')
+        setErrorArchivo('Error al descargar el reporte PDF.')
       }
     } finally {
       if (url) {
@@ -453,8 +450,8 @@ function Historial() {
         return (
           <button
             type="button"
-            className="archivo-subir" // Reutilizamos la clase de botón
-            disabled={isDownloading}
+            className="archivo-subir"
+            disabled={descargandoPdf !== null} // Deshabilita si hay cualquier descarga activa
             onClick={() => handleDescargarPdf(consulta.id)}
             title="Descargar reporte PDF"
           >

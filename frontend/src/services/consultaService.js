@@ -13,12 +13,12 @@ export async function crearConsulta(consultaData) {
   return response.data
 }
 
-// 3. Descargar el reporte PDF de una consulta (NUEVO)
+// 3. Descargar el reporte PDF de una consulta
 export async function descargarReportePdf(consultaId) {
   if (!consultaId) throw new Error('Se requiere un ID de consulta válido.')
   
-  // Usamos responseType: 'blob' porque el backend devuelve un archivo binario
-  const response = await apiClient.get(`/consultas/${consultaId}/pdf`, {
+  // Usamos encodeURIComponent para seguridad y responseType blob para archivos
+  const response = await apiClient.get(`/consultas/${encodeURIComponent(consultaId)}/pdf`, {
     responseType: 'blob',
   })
   
