@@ -30,9 +30,12 @@ function AppRoutes() {
             <Route path="medicos" element={<Medicos />} />
           </Route>
 
+          <Route element={<ProtectedRoute rolesPermitidos={['ADMIN', 'MEDICO']} />}>
+            <Route path="historial" element={<Historial />} />
+          </Route>
+
           <Route element={<ProtectedRoute rolesPermitidos={['MEDICO']} />}>
             <Route path="agenda" element={<Agenda />} />
-            <Route path="historial" element={<Historial />} />
             <Route path="consultas" element={<NuevaConsulta />} />
           </Route>
 

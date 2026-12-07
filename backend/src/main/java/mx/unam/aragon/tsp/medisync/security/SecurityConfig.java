@@ -74,7 +74,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/citas/**").hasAnyRole("ADMIN", "RECEPCIONISTA", "MEDICO")
                 .requestMatchers("/api/citas/**").hasAnyRole("ADMIN", "RECEPCIONISTA")
 
-                // Consultas y reportes PDF: exclusivo MEDICO
+                // Consultas y reportes PDF: lectura ADMIN y MEDICO
+                // Escritura exclusiva del MEDICO
+                .requestMatchers(HttpMethod.GET, "/api/consultas/**").hasAnyRole("ADMIN", "MEDICO")
                 .requestMatchers("/api/consultas/**").hasRole("MEDICO")
 
                 // Archivos clínicos: ADMIN y MEDICO
