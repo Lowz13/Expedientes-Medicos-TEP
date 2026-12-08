@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,6 +49,8 @@ class CitaServiceTest {
     @Test
     void rechazaCrearCitaSiElRepositorioDetectaUnaCitaNoCanceladaEnElMismoHorario() {
         Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
+        configurarPacienteActivo(cita, new Paciente());
+        configurarMedicoActivo(cita);
         when(citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
                 "medico-123", cita.getFechaHora(), EstadoCita.CANCELADA)).thenReturn(true);
 
@@ -63,10 +66,11 @@ class CitaServiceTest {
         Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
         Paciente paciente = new Paciente();
         paciente.setCorreo("paciente@example.com");
+        configurarPacienteActivo(cita, paciente);
+        configurarMedicoActivo(cita);
         when(citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
                 "medico-123", cita.getFechaHora(), EstadoCita.CANCELADA)).thenReturn(false);
         when(citaRepository.save(cita)).thenReturn(cita);
-        when(pacienteRepository.findByIdAndActivoTrue("paciente-123")).thenReturn(Optional.of(paciente));
 
         assertSame(cita, citaService.crearCita(cita));
 
@@ -78,10 +82,11 @@ class CitaServiceTest {
     void noFallaNiEnviaCorreoCuandoElPacienteNoTieneCorreo() {
         Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
         Paciente paciente = new Paciente();
+        configurarPacienteActivo(cita, paciente);
+        configurarMedicoActivo(cita);
         when(citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
                 "medico-123", cita.getFechaHora(), EstadoCita.CANCELADA)).thenReturn(false);
         when(citaRepository.save(cita)).thenReturn(cita);
-        when(pacienteRepository.findByIdAndActivoTrue("paciente-123")).thenReturn(Optional.of(paciente));
 
         assertSame(cita, citaService.crearCita(cita));
 
@@ -94,16 +99,61 @@ class CitaServiceTest {
         Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
         Paciente paciente = new Paciente();
         paciente.setCorreo("paciente@example.com");
+        configurarPacienteActivo(cita, paciente);
+        configurarMedicoActivo(cita);
         when(citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
                 "medico-123", cita.getFechaHora(), EstadoCita.CANCELADA)).thenReturn(false);
         when(citaRepository.save(cita)).thenReturn(cita);
-        when(pacienteRepository.findByIdAndActivoTrue("paciente-123")).thenReturn(Optional.of(paciente));
         doThrow(new RuntimeException("SMTP no disponible"))
                 .when(correoService).enviarCorreoConfirmacion(anyString(), anyString());
 
         assertSame(cita, citaService.crearCita(cita));
 
         verify(citaRepository).save(cita);
+    }
+
+    @Test
+    void rechazaCrearCitaConPacienteSuspendido() {
+        Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
+        Paciente paciente = new Paciente();
+        paciente.setActivo(false);
+        when(pacienteRepository.findByIdAndActivoTrue(cita.getPacienteId()))
+                .thenReturn(Optional.of(paciente).filter(Paciente::isActivo));
+
+        verificarRechazoPorParticipante(cita, "El paciente no existe o está suspendido");
+        verifyNoInteractions(medicoRepository);
+    }
+
+    @Test
+    void rechazaCrearCitaConMedicoSuspendido() {
+        Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
+        configurarPacienteActivo(cita, new Paciente());
+        Medico medico = medico(cita.getMedicoId());
+        medico.setActivo(false);
+        when(medicoRepository.findByIdAndActivoTrue(cita.getMedicoId()))
+                .thenReturn(Optional.of(medico).filter(Medico::isActivo));
+
+        verificarRechazoPorParticipante(cita, "El médico no existe o está suspendido");
+    }
+
+    @Test
+    void rechazaCrearCitaConPacienteInexistente() {
+        Cita cita = cita("paciente-inexistente", "medico-123", EstadoCita.PROGRAMADA);
+        when(pacienteRepository.findByIdAndActivoTrue(cita.getPacienteId()))
+                .thenReturn(Optional.empty());
+
+        verificarRechazoPorParticipante(cita, "El paciente no existe o está suspendido");
+        verifyNoInteractions(medicoRepository);
+    }
+
+    @Test
+    void rechazaCrearCitaConMedicoInexistente() {
+        Cita cita = cita("paciente-123", "medico-inexistente", EstadoCita.PROGRAMADA);
+        configurarPacienteActivo(cita, new Paciente());
+        when(medicoRepository.findByIdAndActivoTrue(cita.getMedicoId()))
+                .thenReturn(Optional.empty());
+
+        verificarRechazoPorParticipante(cita, "El médico no existe o está suspendido");
     }
 
     @Test
@@ -187,6 +237,29 @@ class CitaServiceTest {
 
         assertEquals(Optional.empty(),
                 citaService.obtenerCitaPorIdParaMedico("cita-inexistente", "usuario-123"));
+    }
+
+    private void verificarRechazoPorParticipante(Cita cita, String motivo) {
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class, () -> citaService.crearCita(cita));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals(motivo, error.getReason());
+        verifyNoInteractions(citaRepository, correoService);
+    }
+
+    private void configurarPacienteActivo(Cita cita, Paciente paciente) {
+        paciente.setId(cita.getPacienteId());
+        paciente.setActivo(true);
+        when(pacienteRepository.findByIdAndActivoTrue(cita.getPacienteId()))
+                .thenReturn(Optional.of(paciente));
+    }
+
+    private void configurarMedicoActivo(Cita cita) {
+        Medico medico = medico(cita.getMedicoId());
+        medico.setActivo(true);
+        when(medicoRepository.findByIdAndActivoTrue(cita.getMedicoId()))
+                .thenReturn(Optional.of(medico));
     }
 
     private Medico medico(String id) {

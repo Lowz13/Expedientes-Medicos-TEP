@@ -51,10 +51,20 @@ public class PacienteController {
         return ResponseEntity.ok(pacienteService.actualizarPaciente(id, request));
     }
 
-    @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN')")
-    public ResponseEntity<Void> eliminarPaciente(@PathVariable String id) {
-        pacienteService.eliminarPaciente(id);
-        return ResponseEntity.noContent().build();
+    @GetMapping("/todos")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MEDICO')")
+    public ResponseEntity<List<PacienteResponseDTO>> listarTodosPacientes() {
+        return ResponseEntity.ok(
+                pacienteService.listarTodosPacientes());
+    }
+
+    @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<PacienteResponseDTO> cambiarEstadoPaciente(
+            @PathVariable String id,
+            @RequestParam boolean activo) {
+
+        return ResponseEntity.ok(
+                pacienteService.cambiarEstadoPaciente(id, activo));
     }
 }

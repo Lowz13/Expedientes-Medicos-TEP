@@ -4,10 +4,11 @@ import { Upload, Download, FileImage, FileText, Trash2, Search, UserRound, X, Ch
 import './Historial.css'
 import { useAuth } from '../../auth/useAuth'
 import Table from '../../components/Table'
-import { listarPacientes } from '../../services/pacienteService'
+import { listarTodosPacientes } from '../../services/pacienteService'
 import { getConsultas, descargarReportePdf } from '../../services/consultaService'
 import { subirArchivo, obtenerArchivo, eliminarArchivo } from '../../services/archivoService'
 import { formatearFechaHora } from '../../utils/formatoFecha'
+import '../../styles/gestionEstados.css'
 
 function obtenerNombreVisible(archivo) {
   const nombre = archivo.replace(
@@ -73,7 +74,7 @@ function Historial() {
 
     const cargarPacientes = async () => {
       try {
-        const data = await listarPacientes()
+        const data = await listarTodosPacientes()
         if (activo) setPacientes(data)
       } catch {
         if (activo) {
@@ -533,11 +534,15 @@ function Historial() {
               </div>
 
               <div className="paciente-datos">
-                <strong>
-                  {nombreCompleto(pacienteSeleccionado)}
-                </strong>
+                <strong>{nombreCompleto(pacienteSeleccionado)}</strong>
 
                 <small>ID: {pacienteSeleccionado.id}</small>
+
+                {!pacienteSeleccionado.activo && (
+                  <span className="estado-registro suspendido">
+                    Suspendido
+                  </span>
+                )}
               </div>
 
               <button

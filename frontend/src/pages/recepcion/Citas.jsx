@@ -1,60 +1,49 @@
-import { useState, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import Table from '../../components/Table'
 import CitaForm from '../../components/CitaForm'
 import Input from '../../components/Input'
 import Button from '../../components/Button'
 import { getCitas, crearCita, cancelarCita } from '../../services/citaService'
-import { listarPacientes } from '../../services/pacienteService'
-import { listarMedicos } from '../../services/medicoService'
+import { listarPacientes, listarTodosPacientes } from '../../services/pacienteService'
+import { listarMedicos, listarTodosMedicos } from '../../services/medicoService'
 import { CalendarDays, CalendarPlus, CalendarX, Search } from 'lucide-react'
+import { useAuth } from '../../auth/useAuth'
+import useConsultaAlVolver from '../../hooks/useConsultaAlVolver'
 import { formatearFechaHora } from '../../utils/formatoFecha'
 
 function Citas() {
-  const [citas, setCitas] = useState([])
-  const [pacientes, setPacientes] = useState([])
-  const [medicos, setMedicos] = useState([])
-  const [cargando, setCargando] = useState(true)
   const [errorGlobal, setErrorGlobal] = useState('')
   const [fecha, setFecha] = useState('')
   const [medico, setMedico] = useState('')
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
 
-  // Recuperamos la validación del rol
-  const sesion = JSON.parse(sessionStorage.getItem('medisync_sesion') || '{}')
-  const esMedico = sesion.rol === 'MEDICO'
+  const { sesion } = useAuth()
+  const esAdmin = sesion?.rol === 'ADMIN'
+  const esMedico = sesion?.rol === 'MEDICO'
 
-  useEffect(() => {
-    let activo = true;
-    const cargarInicial = async () => {
-      try {
-        const [datosCitas, datosPacientes, datosMedicos] = await Promise.all([
-          getCitas(),
-          listarPacientes(),
-          listarMedicos()
-        ])
+  const consultar = useCallback(async (signal) => {
+    const consultaPacientes = esAdmin || esMedico
+      ? listarTodosPacientes({ signal })
+      : listarPacientes('', { signal })
 
-        if (activo) {
-          setCitas(datosCitas)
-          setPacientes(datosPacientes)
-          setMedicos(datosMedicos)
-        }
-      } catch {
-        if (activo) setErrorGlobal('Error al cargar las citas, pacientes o médicos.')
-      } finally {
-        if (activo) setCargando(false)
-      }
+    let consultaMedicos = []
+    if (!esMedico) {
+      consultaMedicos = esAdmin ? listarTodosMedicos({ signal }) : listarMedicos('', { signal })
     }
-    cargarInicial()
-    return () => { activo = false }
-  }, [])
 
-  const cargarCitas = async () => {
-    try {
-      const data = await getCitas()
-      setCitas(data)
-    } catch {
-      setErrorGlobal('Error al recargar las citas.')
-    }
+    const [citas, pacientes, medicos] = await Promise.all([
+      getCitas({ signal }),
+      consultaPacientes,
+      consultaMedicos,
+    ])
+    return { citas, pacientes, medicos }
+  }, [esAdmin, esMedico])
+
+  const { datos, cargando, error, recargar, obtenerSignalDeVista } = useConsultaAlVolver(consultar)
+  const { citas = [], pacientes = [], medicos = [] } = datos ?? {}
+
+  function nombreMedicoDeSesion(cita) {
+    return esMedico && cita.medicoId === sesion.medicoId ? sesion.nombre : ''
   }
 
   const citasFiltradas = citas.filter((cita) => {
@@ -63,17 +52,21 @@ function Citas() {
     const nombreMedico = medicoEncontrado
       ? [medicoEncontrado.nombre, medicoEncontrado.apellidoPaterno, medicoEncontrado.apellidoMaterno]
           .filter(Boolean).join(' ')
-      : cita.medicoId || ''
+      : nombreMedicoDeSesion(cita) || cita.medicoId || ''
     const cumpleMedico = nombreMedico.toLowerCase().includes(medico.trim().toLowerCase())
 
     return cumpleFecha && cumpleMedico
   })
 
   const handleGuardarCita = async (nuevaCita) => {
+    const signal = obtenerSignalDeVista()
     try {
       await crearCita(nuevaCita)
-      await cargarCitas()
-      setMostrarFormulario(false)
+      if (signal && !signal.aborted) {
+        setErrorGlobal('')
+        setMostrarFormulario(false)
+        void recargar(true)
+      }
       return { exito: true }
     } catch (err) {
       if (err.response?.status === 409) {
@@ -88,11 +81,15 @@ function Citas() {
 
   const handleCancelarCita = async (id) => {
     if (!window.confirm('¿Cancelar esta cita?')) return
+    const signal = obtenerSignalDeVista()
     try {
       await cancelarCita(id)
-      await cargarCitas()
+      if (signal && !signal.aborted) {
+        setErrorGlobal('')
+        void recargar(true)
+      }
     } catch {
-      setErrorGlobal('Error al cancelar la cita.')
+      if (signal && !signal.aborted) setErrorGlobal('Error al cancelar la cita.')
     }
   }
 
@@ -119,7 +116,7 @@ function Citas() {
           ? [medicoEncontrado.nombre, medicoEncontrado.apellidoPaterno, medicoEncontrado.apellidoMaterno]
               .filter(Boolean)
               .join(' ')
-          : `ID: ${cita.medicoId}`
+          : nombreMedicoDeSesion(cita) || `ID: ${cita.medicoId}`
       }
     },
     { key: 'estado', label: 'Estado', render: (estado) => estado.charAt(0) + estado.slice(1).toLowerCase() },
@@ -153,16 +150,29 @@ function Citas() {
         </div>
         {/* Punto: Ocultar botón de nueva cita para médicos */}
         {!esMedico && (
-          <Button icon={CalendarPlus} onClick={() => setMostrarFormulario(!mostrarFormulario)}>
+          <Button icon={CalendarPlus} onClick={() => {
+            if (!mostrarFormulario) void recargar()
+            setMostrarFormulario(!mostrarFormulario)
+          }}>
             {mostrarFormulario ? 'Ocultar Formulario' : 'Nueva Cita'}
           </Button>
         )}
       </div>
 
       {errorGlobal && <p style={{ color: 'var(--color-error)' }}>{errorGlobal}</p>}
-      {mostrarFormulario && !esMedico && <CitaForm onGuardar={handleGuardarCita} onCancelar={() => setMostrarFormulario(false)} />}
+      {error && <p style={{ color: 'var(--color-error)' }}>Error al cargar las citas, pacientes o médicos.</p>}
+      {mostrarFormulario && !esMedico && (
+        <CitaForm
+          pacientes={pacientes.filter((paciente) => paciente.activo)}
+          medicos={medicos.filter((medico) => medico.activo)}
+          cargandoDatos={cargando}
+          datosDisponibles={Boolean(datos) && !error}
+          onGuardar={handleGuardarCita}
+          onCancelar={() => setMostrarFormulario(false)}
+        />
+      )}
       
-      {cargando ? <p>Cargando...</p> : <Table columns={columnas} data={citasFiltradas} emptyMessage="No hay citas" />}
+      {cargando && !datos ? <p>Cargando...</p> : <Table columns={columnas} data={citasFiltradas} emptyMessage="No hay citas" />}
     </>
   )
 }

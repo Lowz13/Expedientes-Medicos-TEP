@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,13 +26,16 @@ public class MedicoService {
     private final MedicoRepository medicoRepository;
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CitaService citaService;
 
     public MedicoService(MedicoRepository medicoRepository,
                          UsuarioRepository usuarioRepository,
-                         PasswordEncoder passwordEncoder) {
+                         PasswordEncoder passwordEncoder,
+                         CitaService citaService) {
         this.medicoRepository = medicoRepository;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.citaService = citaService;
     }
 
     public MedicoResponseDTO crearMedico(MedicoRequestDTO dto) {
@@ -173,16 +177,66 @@ public class MedicoService {
         return new MedicoResponseDTO(actualizado, usuario.getUsername(), usuario.getCorreo());
     }
 
-    public void eliminarMedico(String id) {
-        Medico medico = medicoRepository.findByIdAndActivoTrue(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+    public List<MedicoResponseDTO> listarTodosMedicos() {
+        return medicoRepository.findAll()
+                .stream()
+                .map(medico -> {
+                    Usuario usuario = usuarioRepository
+                            .findById(medico.getUsuarioId())
+                            .orElse(null);
 
-        medico.setActivo(false);
-        medicoRepository.save(medico);
-
-        usuarioRepository.findById(medico.getUsuarioId()).ifPresent(usuario -> {
-            usuario.setActivo(false);
-            usuarioRepository.save(usuario);
-        });
+                    return new MedicoResponseDTO(
+                            medico,
+                            usuario != null ? usuario.getUsername() : null,
+                            usuario != null ? usuario.getCorreo() : null
+                    );
+                })
+                .toList();
     }
+
+    public MedicoResponseDTO cambiarEstadoMedico(
+            String id, boolean activo) {
+
+        Medico medico = medicoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Médico no encontrado"));
+
+        Usuario usuario = usuarioRepository
+                .findById(medico.getUsuarioId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Cuenta de usuario asociada no encontrada"));
+
+        medico.setActivo(activo);
+        usuario.setActivo(activo);
+
+        Medico actualizado;
+        try {
+            usuarioRepository.save(usuario);
+            actualizado = medicoRepository.save(medico);
+        } catch (DataAccessException e) {
+            // Una escritura puede haber llegado a MongoDB antes de que se interrumpiera la respuesta.
+            try {
+                medicoRepository.findById(id).ifPresent(perfil -> {
+                    usuario.setActivo(perfil.isActivo());
+                    usuarioRepository.save(usuario);
+                });
+            } catch (DataAccessException errorSincronizacion) {
+                e.addSuppressed(errorSincronizacion);
+            }
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo confirmar el cambio de estado del médico y su cuenta", e);
+        }
+
+        if (!activo) {
+            citaService.cancelarCitasFuturasDeMedico(id);
+        }
+
+        return new MedicoResponseDTO(
+                actualizado,
+                usuario.getUsername(),
+                usuario.getCorreo()
+        );
+}
 }

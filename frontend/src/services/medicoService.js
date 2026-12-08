@@ -3,8 +3,9 @@ import apiClient from './apiClient'
 const RUTA_MEDICOS = '/medicos'
 
 // Obtener todos los médicos o filtrar por especialidad.
-export async function listarMedicos(especialidad = '') {
+export async function listarMedicos(especialidad = '', { signal } = {}) {
   const respuesta = await apiClient.get(RUTA_MEDICOS, {
+    signal,
     params: especialidad.trim()
       ? { especialidad: especialidad.trim() }
       : {},
@@ -41,9 +42,19 @@ export async function actualizarMedico(id, datos) {
   return respuesta.data
 }
 
-// Desactivar un médico. Solo el ADMIN puede hacerlo.
-export async function eliminarMedico(id) {
-  await apiClient.delete(
-    `${RUTA_MEDICOS}/${encodeURIComponent(id)}`
+// Consultar médicos activos y suspendidos.
+export async function listarTodosMedicos({ signal } = {}) {
+  const respuesta = await apiClient.get(`${RUTA_MEDICOS}/todos`, { signal })
+  return respuesta.data
+}
+
+// Suspender o reactivar un médico. Solo ADMIN.
+export async function cambiarEstadoMedico(id, activo) {
+  const respuesta = await apiClient.patch(
+    `${RUTA_MEDICOS}/${encodeURIComponent(id)}/estado`,
+    null,
+    { params: { activo } }
   )
+
+  return respuesta.data
 }

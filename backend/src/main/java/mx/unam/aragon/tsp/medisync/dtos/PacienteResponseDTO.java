@@ -14,6 +14,7 @@ public class PacienteResponseDTO {
     private String correo;
     private String alergias;
     private String antecedentes;
+    private boolean activo;
 
     public PacienteResponseDTO() {
     }
@@ -27,6 +28,7 @@ public class PacienteResponseDTO {
         this.correo = paciente.getCorreo();
         this.alergias = paciente.getAlergias();
         this.antecedentes = paciente.getAntecedentes();
+        this.activo = paciente.isActivo();
     }
     //Getters and Setters
     public String getId() {return id;}
@@ -55,4 +57,7 @@ public class PacienteResponseDTO {
     
     public String getAntecedentes() {return antecedentes;}
     public void setAntecedentes(String antecedentes) {this.antecedentes = antecedentes;}
+
+    public boolean isActivo() {return activo;}
+    public void setActivo(boolean activo) {this.activo = activo;}
 }
