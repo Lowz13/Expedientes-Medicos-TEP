@@ -61,7 +61,7 @@ function Historial() {
 
   const [errorArchivo, setErrorArchivo] = useState('')
   const [procesando, setProcesando] = useState(false)
-  
+
   // Estado para el botón de PDF
   const [descargandoPdf, setDescargandoPdf] = useState(null)
 
@@ -294,9 +294,9 @@ function Historial() {
   const handleDescargarPdf = async (consultaId) => {
     // 1. Evitar descargas simultáneas si alguna está en proceso
     if (descargandoPdf !== null) return
-    
+
     setDescargandoPdf(consultaId)
-    
+
     // 2. Limpiar mensajes anteriores
     setErrorArchivo('')
     setMensajeExito('')
@@ -313,7 +313,7 @@ function Historial() {
       document.body.appendChild(enlace)
       enlace.click()
       enlace.remove()
-      
+
       setMensajeExito('Reporte PDF descargado correctamente.')
     } catch (err) {
       // 3. Usar setErrorArchivo en lugar de setError
