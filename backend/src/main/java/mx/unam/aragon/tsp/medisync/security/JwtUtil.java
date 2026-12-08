@@ -34,6 +34,7 @@ public class JwtUtil {
                 .subject(usuario.getId())
                 .claim("username", usuario.getUsername())
                 .claim("rol", usuario.getRol().name())
+                .claim("versionSesion", usuario.getVersionSesion())
                 .issuedAt(ahora)
                 .expiration(expiracion)
                 .signWith(secretKey)

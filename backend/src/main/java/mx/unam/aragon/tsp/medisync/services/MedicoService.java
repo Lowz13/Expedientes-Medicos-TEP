@@ -167,7 +167,7 @@ public class MedicoService {
             usuario.setCorreo(correoLimpio);
             usuario.setTelefono(dto.getTelefono().trim());
             if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
-                usuario.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
+                usuario.cambiarPasswordHash(passwordEncoder.encode(dto.getPassword()));
             }
             usuarioRepository.save(usuario);
 
@@ -229,6 +229,9 @@ public class MedicoService {
                             "Cuenta de usuario asociada no encontrada"));
 
             medico.setActivo(activo);
+            if (usuario.isActivo() != activo) {
+                usuario.revocarSesiones();
+            }
             usuario.setActivo(activo);
 
             Medico actualizado;

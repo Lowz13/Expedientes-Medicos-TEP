@@ -12,8 +12,6 @@ public class PacienteResponseDTO {
     private LocalDate fechaNacimiento;
     private String telefono;
     private String correo;
-    private String alergias;
-    private String antecedentes;
     private boolean activo;
 
     public PacienteResponseDTO() {
@@ -26,8 +24,6 @@ public class PacienteResponseDTO {
         this.fechaNacimiento = paciente.getFechaNacimiento();
         this.telefono = paciente.getTelefono();
         this.correo = paciente.getCorreo();
-        this.alergias = paciente.getAlergias();
-        this.antecedentes = paciente.getAntecedentes();
         this.activo = paciente.isActivo();
     }
     //Getters and Setters
@@ -51,12 +47,6 @@ public class PacienteResponseDTO {
 
     public String getCorreo() {return correo;}
     public void setCorreo(String correo) {this.correo = correo;}
-
-    public String getAlergias() {return alergias;}
-    public void setAlergias(String alergias) {this.alergias = alergias;}
-    
-    public String getAntecedentes() {return antecedentes;}
-    public void setAntecedentes(String antecedentes) {this.antecedentes = antecedentes;}
 
     public boolean isActivo() {return activo;}
     public void setActivo(boolean activo) {this.activo = activo;}

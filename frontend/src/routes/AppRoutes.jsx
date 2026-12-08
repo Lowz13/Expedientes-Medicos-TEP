@@ -3,7 +3,7 @@ import MainLayout from '../layouts/MainLayout'
 import Dashboard from '../pages/Dashboard'
 import NotFound from '../pages/NotFound'
 import Login from '../pages/Login'
-import PendingPage from '../pages/PendingPage'
+import Usuarios from '../pages/admin/Usuarios'
 import ProtectedRoute from '../auth/ProtectedRoute'
 import Citas from '../pages/recepcion/Citas'
 import Agenda from '../pages/medico/Agenda'
@@ -40,7 +40,7 @@ function AppRoutes() {
           </Route>
 
           <Route element={<ProtectedRoute rolesPermitidos={['ADMIN']} />}>
-            <Route path="usuarios" element={<PendingPage title="Gestión de usuarios" />} />
+            <Route path="usuarios" element={<Usuarios />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ConsultaForm from '../../components/ConsultaForm'
+import FichaClinicaPaciente from '../../components/FichaClinicaPaciente'
 import { listarPacientes } from '../../services/pacienteService'
 import { crearConsulta } from '../../services/consultaService'
 
@@ -13,6 +14,7 @@ function NuevaConsulta() {
   const [errorPacientes, setErrorPacientes] = useState('')
 
   const [errorGlobal, setErrorGlobal] = useState('')
+  const pacienteSeleccionado = pacientes.find((paciente) => paciente.id === pacienteId)
 
   useEffect(() => {
     const cargarPacientes = async () => {
@@ -98,18 +100,23 @@ function NuevaConsulta() {
           >
             <option value="">-- Elige un paciente --</option>
             {pacientes.map((p) => (
-              <option key={p.id} value={p.id}>{p.nombre} {p.apellido || ''}</option>
+              <option key={p.id} value={p.id}>
+                {[p.nombre, p.apellidoPaterno, p.apellidoMaterno].filter(Boolean).join(' ')}
+              </option>
             ))}
           </select>
         </div>
       )}
 
-      {pacienteId ? (
-        <ConsultaForm 
-          pacienteId={pacienteId}
-          onGuardar={handleGuardarConsulta}
-          onCancelar={handleCancelar} 
-        />
+      {pacienteSeleccionado ? (
+        <>
+          <FichaClinicaPaciente key={pacienteSeleccionado.id} paciente={pacienteSeleccionado} />
+          <ConsultaForm
+            pacienteId={pacienteId}
+            onGuardar={handleGuardarConsulta}
+            onCancelar={handleCancelar}
+          />
+        </>
       ) : (
         <p style={{ color: 'var(--color-muted)', fontStyle: 'italic' }}>
           Selecciona un paciente para habilitar el formulario de consulta.

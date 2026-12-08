@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = {CitaController.class, MedicoController.class})
+@RestControllerAdvice(assignableTypes = {CitaController.class, MedicoController.class, UsuarioController.class})
 public class ErroresAgendaControllerAdvice {
 
     @ExceptionHandler(ResponseStatusException.class)

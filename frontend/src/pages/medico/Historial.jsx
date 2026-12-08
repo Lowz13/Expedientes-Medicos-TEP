@@ -4,6 +4,7 @@ import { Upload, Download, FileImage, FileText, Trash2, Search, UserRound, X, Ch
 import './Historial.css'
 import { useAuth } from '../../auth/useAuth'
 import Table from '../../components/Table'
+import FichaClinicaPaciente from '../../components/FichaClinicaPaciente'
 import { listarTodosPacientes } from '../../services/pacienteService'
 import { getConsultas, descargarReportePdf } from '../../services/consultaService'
 import { subirArchivo, obtenerArchivo, eliminarArchivo } from '../../services/archivoService'
@@ -618,6 +619,10 @@ function Historial() {
           )}
         </div>
       </div>
+
+      {pacienteSeleccionado && (
+        <FichaClinicaPaciente key={pacienteSeleccionado.id} paciente={pacienteSeleccionado} />
+      )}
 
       {error && (
         <p style={{ color: 'var(--color-error)' }}>{error}</p>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Input from './Input'
 import Button from './Button'
+import useDatosClinicosPaciente from '../hooks/useDatosClinicosPaciente'
 import {UserRound,CalendarDays,Phone,Mail,Save,UserRoundPlus,X,NotebookPen} from 'lucide-react'
 
 const camposIniciales = {
@@ -22,14 +23,20 @@ function fechaLocal() {
   return `${anio}-${mes}-${dia}`
 }
 
-function PacienteForm({ paciente = null, onGuardar, onCancelar, guardando = false }) {
-  const [formulario, setFormulario] = useState(() => ({
-    ...camposIniciales,
-    ...paciente,
-  }))
+const camposClinicos = [
+  { name: 'alergias', label: 'Alergias' },
+  { name: 'antecedentes', label: 'Antecedentes' },
+]
+
+function FormularioPaciente({ paciente, onGuardar, onCancelar, guardando, soloDatosBasicos, lecturaClinica }) {
+  const [formulario, setFormulario] = useState(() => Object.fromEntries(
+    Object.entries(camposIniciales).map(([campo, valor]) => [campo, paciente?.[campo] ?? valor])
+  ))
   const [errores, setErrores] = useState({})
+  const [borrarClinicos, setBorrarClinicos] = useState({})
 
   const esEdicion = Boolean(paciente?.id)
+  const edicionSinLectura = esEdicion && !lecturaClinica && !soloDatosBasicos
 
   function actualizarCampo(evento) {
     const { name, value } = evento.target
@@ -89,9 +96,17 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar, guardando = fals
       apellidoMaterno: formulario.apellidoMaterno.trim(),
       fechaNacimiento: formulario.fechaNacimiento,
       telefono: formulario.telefono.trim(),
-      correo: formulario.correo.trim(),
-      alergias: formulario.alergias.trim(),
-      antecedentes: formulario.antecedentes.trim(),
+      correo: (formulario.correo ?? '').trim(),
+    }
+    if (!soloDatosBasicos) {
+      for (const { name } of camposClinicos) {
+        const valor = formulario[name].trim()
+        if (edicionSinLectura && borrarClinicos[name]) {
+          datos[name] = null
+        } else if (!esEdicion || valor !== (paciente?.[name] ?? '').trim()) {
+          datos[name] = valor
+        }
+      }
     }
 
     const nuevosErrores = validar(datos)
@@ -208,46 +223,60 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar, guardando = fals
           />
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '16px',
-            marginBottom: '20px',
-          }}
-        >
-          {[
-            { name: 'alergias', label: 'Alergias'  },
-            { name: 'antecedentes', label: 'Antecedentes' },
-          ].map(({ name, label }) => (
-            <div
-              key={name}
-              className="medisync-input-group"
-            >
-              <label
-                className="medisync-input-label"
-                htmlFor={`paciente-${name}`}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
+        {!soloDatosBasicos && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '16px',
+              marginBottom: '20px',
+            }}
+          >
+            {camposClinicos.map(({ name, label }) => (
+              <div
+                key={name}
+                className="medisync-input-group"
               >
-                <NotebookPen size={16} aria-hidden="true" />
-                {label}
-              </label>
-              <textarea
-                id={`paciente-${name}`}
-                name={name}
-                value={formulario[name]}
-                onChange={actualizarCampo}
-                rows={3}
-                className="medisync-input"
-                style={{ resize: 'vertical' }}
-              />
-            </div>
-          ))}
-        </div>
+                <label
+                  className="medisync-input-label"
+                  htmlFor={`paciente-${name}`}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <NotebookPen size={16} aria-hidden="true" />
+                  {label}
+                </label>
+                <textarea
+                  id={`paciente-${name}`}
+                  name={name}
+                  value={formulario[name]}
+                  onChange={actualizarCampo}
+                  disabled={guardando || Boolean(borrarClinicos[name])}
+                  placeholder={edicionSinLectura ? 'Deja en blanco para conservar el dato registrado' : undefined}
+                  rows={3}
+                  className="medisync-input"
+                  style={{ resize: 'vertical' }}
+                />
+                {edicionSinLectura && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(borrarClinicos[name])}
+                      disabled={guardando}
+                      onChange={(evento) => {
+                        const { checked } = evento.target
+                        setBorrarClinicos((anterior) => ({ ...anterior, [name]: checked }))
+                      }}
+                    /> Borrar el valor de {label.toLowerCase()}
+                  </label>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
 
         <div
           style={{
@@ -281,6 +310,35 @@ function PacienteForm({ paciente = null, onGuardar, onCancelar, guardando = fals
         </div>
       </form>
     </section>
+  )
+}
+
+function PacienteForm({
+  paciente = null, onGuardar, onCancelar, guardando = false,
+  soloDatosBasicos = false, permitirLecturaClinica = false,
+}) {
+  const lecturaClinica = !soloDatosBasicos && permitirLecturaClinica
+  const { datos, error, cargando } = useDatosClinicosPaciente(lecturaClinica ? paciente?.id : null)
+
+  if (cargando) return <p role="status">Cargando información clínica…</p>
+  if (error) {
+    return (
+      <div>
+        <p role="alert">{error}</p>
+        <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>
+      </div>
+    )
+  }
+
+  return (
+    <FormularioPaciente
+      paciente={datos ? { ...paciente, ...datos } : paciente}
+      onGuardar={onGuardar}
+      onCancelar={onCancelar}
+      guardando={guardando}
+      soloDatosBasicos={soloDatosBasicos}
+      lecturaClinica={lecturaClinica}
+    />
   )
 }
 

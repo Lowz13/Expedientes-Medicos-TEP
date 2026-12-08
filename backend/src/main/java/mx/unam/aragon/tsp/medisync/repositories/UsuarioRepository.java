@@ -22,4 +22,6 @@ public interface UsuarioRepository extends MongoRepository<Usuario, String> {
     List<Usuario> findByRol(Rol rol);
     
     List<Usuario> findByActivoTrue();
+
+    long countByRolAndActivoTrue(Rol rol);
 }

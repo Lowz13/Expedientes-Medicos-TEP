@@ -6,7 +6,7 @@ import mx.unam.aragon.tsp.medisync.models.Rol;
 import mx.unam.aragon.tsp.medisync.models.Usuario;
 
 public class UsuarioResponseDto {
-private String id;
+    private String id;
     private String username;
     private String nombre;
     private String apellidoPaterno;

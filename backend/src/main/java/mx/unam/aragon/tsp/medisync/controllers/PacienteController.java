@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import jakarta.validation.Valid;
+import mx.unam.aragon.tsp.medisync.dtos.PacienteDatosClinicosDTO;
 import mx.unam.aragon.tsp.medisync.dtos.PacienteRequestDTO;
 import mx.unam.aragon.tsp.medisync.dtos.PacienteResponseDTO;
 import mx.unam.aragon.tsp.medisync.services.PacienteService;
@@ -41,6 +42,12 @@ public class PacienteController {
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA', 'MEDICO')")
     public ResponseEntity<PacienteResponseDTO> obtenerPacientePorId(@PathVariable String id) {
         return ResponseEntity.ok(pacienteService.buscarPacientePorId(id));
+    }
+
+    @GetMapping("/{id}/datos-clinicos")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MEDICO')")
+    public ResponseEntity<PacienteDatosClinicosDTO> obtenerDatosClinicos(@PathVariable String id) {
+        return ResponseEntity.ok(pacienteService.buscarDatosClinicos(id));
     }
 
     @PutMapping("/{id}")

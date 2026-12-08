@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.UUID;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
@@ -35,6 +36,7 @@ public class Usuario {
     private String correo;
 
     private String passwordHash;
+    private String versionSesion;
     private String telefono;
     private Rol rol;
     private boolean activo = true;
@@ -87,6 +89,17 @@ public class Usuario {
 
     public String getPasswordHash() { return passwordHash; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+
+    public void cambiarPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+        revocarSesiones();
+    }
+
+    public String getVersionSesion() { return versionSesion; }
+
+    public void revocarSesiones() {
+        versionSesion = UUID.randomUUID().toString();
+    }
 
     public String getTelefono() { return telefono; }
     public void setTelefono(String telefono) { this.telefono = telefono; }

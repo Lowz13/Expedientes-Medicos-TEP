@@ -10,6 +10,7 @@ function Input({
   value,
   onChange,
   placeholder,
+  autoComplete,
   min,
   required = false,
   disabled = false,
@@ -74,6 +75,7 @@ function Input({
           value={value}
           onChange={onChange}
           placeholder={placeholder}
+          autoComplete={autoComplete}
           min={min}
           required={required}
           disabled={disabled}
