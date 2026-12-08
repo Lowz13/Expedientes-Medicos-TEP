@@ -21,8 +21,8 @@ api.interceptors.request.use((config) => {
 })
 
 // Punto 3: Simplificado, ya no recibe medicoId
-export async function getCitas() {
-  const response = await api.get('/citas')
+export async function getCitas({ signal } = {}) {
+  const response = await api.get('/citas', { signal, timeout: 15000 })
   return response.data
 }
 

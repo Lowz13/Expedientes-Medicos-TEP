@@ -1,0 +1,89 @@
+.estado-registro {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.estado-registro.activo {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.estado-registro.suspendido {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.acciones-registro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.boton-estado {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.boton-estado.suspender {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.boton-estado.suspender:hover {
+  background: #fecaca;
+}
+
+.boton-estado.reactivar {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.boton-estado.reactivar:hover {
+  background: #bbf7d0;
+}
+
+.boton-estado:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.filtros-estado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.filtros-estado button {
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filtros-estado button.seleccionado {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
+}

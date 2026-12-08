@@ -4,12 +4,9 @@ import Input from '../../components/Input'
 import Button from '../../components/Button'
 import MedicoForm from '../../components/MedicoForm'
 import { useAuth } from '../../auth/useAuth'
-import {
-  listarMedicos,
-  crearMedico,
-  actualizarMedico,
-} from '../../services/medicoService'
-import { Pencil, Search, UserRoundPlus } from 'lucide-react'
+import { listarMedicos, listarTodosMedicos, crearMedico, actualizarMedico, cambiarEstadoMedico, } from '../../services/medicoService'
+import { Pencil, Search, UserRoundPlus, UserRoundMinus, UserRoundCheck, } from 'lucide-react'
+import '../../styles/gestionEstados.css'
 
 function obtenerMensajeError(error) {
   const estado = error.response?.status
@@ -50,6 +47,7 @@ function Medicos() {
   const [medicoEditando, setMedicoEditando] = useState(null)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
+  const [filtroEstado, setFiltroEstado] = useState('todos')
 
   useEffect(() => {
     let activo = true
@@ -59,7 +57,9 @@ function Medicos() {
       setError('')
 
       try {
-        const datos = await listarMedicos()
+        const datos = esAdmin
+          ? await listarTodosMedicos()
+          : await listarMedicos()
 
         if (activo) {
           setMedicos(datos)
@@ -80,10 +80,18 @@ function Medicos() {
     return () => {
       activo = false
     }
-  }, [])
+  }, [esAdmin])
 
   // Conservamos la búsqueda flexible de FA-06.
   const medicosFiltrados = medicos.filter((medico) => {
+    if (filtroEstado === 'activos' && !medico.activo) {
+      return false
+    }
+
+    if (filtroEstado === 'suspendidos' && medico.activo) {
+      return false
+    }
+
     const texto = [
       medico.nombre,
       medico.apellidoPaterno,
@@ -178,6 +186,58 @@ function Medicos() {
     }
   }
 
+  async function gestionarEstadoMedico(medico) {
+    if (!esAdmin || guardandoRef.current) return
+
+    const nuevoEstado = !medico.activo
+    const nombreCompleto = [medico.nombre, medico.apellidoPaterno, medico.apellidoMaterno]
+      .filter(Boolean)
+      .join(' ')
+
+    const confirmado = window.confirm(
+      nuevoEstado
+        ? `¿Deseas reactivar a ${nombreCompleto}? La reactivación no recuperará las citas previamente canceladas.`
+        : `¿Deseas suspender a ${nombreCompleto}? Las citas futuras pendientes asociadas se cancelarán automáticamente. Los historiales clínicos y reportes se conservarán.`
+    )
+
+    if (!confirmado) return
+
+    guardandoRef.current = true
+    setGuardando(true)
+    setMensaje('')
+    setError('')
+
+    try {
+      const actualizado = await cambiarEstadoMedico(
+        medico.id,
+        nuevoEstado
+      )
+
+      setMedicos((anteriores) =>
+        anteriores.map((item) =>
+          item.id === actualizado.id ? actualizado : item
+        )
+      )
+
+      setMensaje(
+        nuevoEstado
+          ? 'Médico reactivado correctamente.'
+          : 'Médico suspendido. Se cancelaron las citas futuras pendientes, si las había.'
+      )
+    } catch (err) {
+      if (!err.response || err.response.status >= 500) {
+        setError(nuevoEstado
+          ? 'No se pudo confirmar la reactivación. Vuelve a intentarlo.'
+          : 'No se pudo confirmar la suspensión y la cancelación de citas futuras. Vuelve a intentar la suspensión.')
+      } else {
+        setError(obtenerMensajeError(err))
+      }
+    } finally {
+      guardandoRef.current = false
+      setGuardando(false)
+    }
+  }
+
   const columnas = [
     {
       key: 'nombre',
@@ -215,20 +275,56 @@ function Medicos() {
           ? horarios.join(', ')
           : 'Sin horarios registrados',
     },
+
+    {
+      key: 'activo',
+      label: 'Estado',
+      render: (activo) => (
+        <span
+          className={`estado-registro ${
+            activo ? 'activo' : 'suspendido'
+          }`}
+        >
+          {activo ? 'Activo' : 'Suspendido'}
+        </span>
+      ),
+    },
+
     ...(esAdmin
       ? [
           {
             key: 'acciones',
             label: 'Acciones',
             render: (_, medico) => (
-              <Button
-                variant="secondary"
-                icon={Pencil}
-                onClick={() => abrirEdicion(medico)}
-                disabled={guardando}
-              >
-                Editar
-              </Button>
+              <div className="acciones-registro">
+                {medico.activo && (
+                  <Button
+                    variant="secondary"
+                    icon={Pencil}
+                    onClick={() => abrirEdicion(medico)}
+                    disabled={guardando}
+                  >
+                    Editar
+                  </Button>
+                )}
+
+                <button
+                  type="button"
+                  className={`boton-estado ${
+                    medico.activo ? 'suspender' : 'reactivar'
+                  }`}
+                  onClick={() => gestionarEstadoMedico(medico)}
+                  disabled={guardando}
+                >
+                  {medico.activo ? (
+                    <UserRoundMinus size={16} />
+                  ) : (
+                    <UserRoundCheck size={16} />
+                  )}
+
+                  {medico.activo ? 'Suspender' : 'Reactivar'}
+                </button>
+              </div>
             ),
           },
         ]
@@ -275,6 +371,25 @@ function Medicos() {
           </Button>
         )}
       </div>
+
+      {esAdmin && (
+        <div className="filtros-estado">
+          {[
+            ['todos', 'Todos'],
+            ['activos', 'Activos'],
+            ['suspendidos', 'Suspendidos'],
+          ].map(([valor, etiqueta]) => (
+            <button
+              key={valor}
+              type="button"
+              className={filtroEstado === valor ? 'seleccionado' : ''}
+              onClick={() => setFiltroEstado(valor)}
+            >
+              {etiqueta}
+            </button>
+          ))}
+        </div>
+      )}
 
       {mensaje && (
         <p role="status" style={{ marginBottom: '16px' }}>

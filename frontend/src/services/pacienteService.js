@@ -3,8 +3,9 @@ import apiClient from './apiClient'
 const RUTA_PACIENTES = '/pacientes'
 
 // Obtener todos los pacientes o buscar por texto.
-export async function listarPacientes(busqueda = '') {
+export async function listarPacientes(busqueda = '', { signal } = {}) {
   const respuesta = await apiClient.get(RUTA_PACIENTES, {
+    signal,
     params: busqueda.trim() ? { busqueda: busqueda.trim() } : {},
   })
 
@@ -37,9 +38,19 @@ export async function actualizarPaciente(id, datos) {
   return respuesta.data
 }
 
-// Eliminar un paciente. Solo el ADMIN tiene este permiso.
-export async function eliminarPaciente(id) {
-  await apiClient.delete(
-    `${RUTA_PACIENTES}/${encodeURIComponent(id)}`
+// Consultar pacientes activos y suspendidos.
+export async function listarTodosPacientes({ signal } = {}) {
+  const respuesta = await apiClient.get(`${RUTA_PACIENTES}/todos`, { signal })
+  return respuesta.data
+}
+
+// Suspender o reactivar un paciente. Solo ADMIN.
+export async function cambiarEstadoPaciente(id, activo) {
+  const respuesta = await apiClient.patch(
+    `${RUTA_PACIENTES}/${encodeURIComponent(id)}/estado`,
+    null,
+    { params: { activo } }
   )
+
+  return respuesta.data
 }

@@ -1,5 +1,6 @@
 package mx.unam.aragon.tsp.medisync.services;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,9 +14,11 @@ import mx.unam.aragon.tsp.medisync.models.Paciente;
 @Service 
 public class PacienteService {
     private final PacienteRepository pacienteRepository;
+    private final CitaService citaService;
 
-    public PacienteService(PacienteRepository pacienteRepository) {
+    public PacienteService(PacienteRepository pacienteRepository, CitaService citaService) {
         this.pacienteRepository = pacienteRepository;
+        this.citaService = citaService;
     }
 
     public PacienteResponseDTO crearPaciente(PacienteRequestDTO dto){
@@ -84,11 +87,34 @@ public class PacienteService {
         return new PacienteResponseDTO(actualizado);
     }
 
-    public void eliminarPaciente(String id){
-        Paciente paciente = pacienteRepository.findByIdAndActivoTrue(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+    public List<PacienteResponseDTO> listarTodosPacientes() {
+    return pacienteRepository.findAll()
+            .stream()
+            .map(PacienteResponseDTO::new)
+            .toList();
+    }
 
-        paciente.setActivo(false);
-        pacienteRepository.save(paciente);
+    public PacienteResponseDTO cambiarEstadoPaciente(
+            String id, boolean activo) {
+
+        Paciente paciente = pacienteRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Paciente no encontrado"));
+
+        paciente.setActivo(activo);
+        Paciente actualizado;
+        try {
+            actualizado = pacienteRepository.save(paciente);
+        } catch (DataAccessException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo confirmar el cambio de estado del paciente", e);
+        }
+
+        if (!activo) {
+            citaService.cancelarCitasFuturasDePaciente(id);
+        }
+
+        return new PacienteResponseDTO(actualizado);
     }
 }

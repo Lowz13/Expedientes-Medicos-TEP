@@ -4,12 +4,9 @@ import Input from '../../components/Input'
 import Button from '../../components/Button'
 import PacienteForm from '../../components/PacienteForm'
 import { useAuth } from '../../auth/useAuth'
-import {
-  listarPacientes,
-  crearPaciente,
-  actualizarPaciente,
-} from '../../services/pacienteService'
-import { Pencil, UserRoundPlus, Search } from 'lucide-react'
+import { listarPacientes, listarTodosPacientes, crearPaciente, actualizarPaciente, cambiarEstadoPaciente, } from '../../services/pacienteService'
+import { Pencil, UserRoundPlus, Search, UserRoundMinus, UserRoundCheck, } from 'lucide-react'
+import '../../styles/gestionEstados.css'
 
 function obtenerMensajeError(error) {
   const estado = error.response?.status
@@ -39,6 +36,8 @@ function obtenerMensajeError(error) {
 
 function Pacientes() {
   const { sesion } = useAuth()
+  const esAdmin = sesion?.rol === 'ADMIN'
+  const [filtroEstado, setFiltroEstado] = useState('todos')
 
   const [pacientes, setPacientes] = useState([])
   const [busqueda, setBusqueda] = useState('')
@@ -62,7 +61,9 @@ function Pacientes() {
       setError('')
 
       try {
-        const datos = await listarPacientes()
+        const datos = esAdmin
+          ? await listarTodosPacientes()
+          : await listarPacientes()
 
         if (activo) {
           setPacientes(datos)
@@ -83,9 +84,16 @@ function Pacientes() {
     return () => {
       activo = false
     }
-  }, [])
+  }, [esAdmin])
 
   const pacientesFiltrados = pacientes.filter((paciente) => {
+    if (filtroEstado === 'activos' && !paciente.activo) {
+      return false
+    }
+
+    if (filtroEstado === 'suspendidos' && paciente.activo) {
+      return false
+    }
     const texto = [
       paciente.nombre,
       paciente.apellidoPaterno,
@@ -167,6 +175,58 @@ function Pacientes() {
     }
   }
 
+  async function gestionarEstadoPaciente(paciente) {
+    if (!esAdmin || guardandoRef.current) return
+
+    const nuevoEstado = !paciente.activo
+    const nombreCompleto = [paciente.nombre, paciente.apellidoPaterno, paciente.apellidoMaterno]
+      .filter(Boolean)
+      .join(' ')
+
+    const confirmado = window.confirm(
+      nuevoEstado
+        ? `¿Deseas reactivar a ${nombreCompleto}? La reactivación no recuperará las citas previamente canceladas.`
+        : `¿Deseas suspender a ${nombreCompleto}? Las citas futuras pendientes asociadas se cancelarán automáticamente. Los historiales clínicos y reportes se conservarán.`
+    )
+
+    if (!confirmado) return
+
+    guardandoRef.current = true
+    setGuardando(true)
+    setMensaje('')
+    setError('')
+
+    try {
+      const actualizado = await cambiarEstadoPaciente(
+        paciente.id,
+        nuevoEstado
+      )
+
+      setPacientes((anteriores) =>
+        anteriores.map((item) =>
+          item.id === actualizado.id ? actualizado : item
+        )
+      )
+
+      setMensaje(
+        nuevoEstado
+          ? 'Paciente reactivado correctamente.'
+          : 'Paciente suspendido. Se cancelaron las citas futuras pendientes, si las había.'
+      )
+    } catch (err) {
+      if (!err.response || err.response.status >= 500) {
+        setError(nuevoEstado
+          ? 'No se pudo confirmar la reactivación. Vuelve a intentarlo.'
+          : 'No se pudo confirmar la suspensión y la cancelación de citas futuras. Vuelve a intentar la suspensión.')
+      } else {
+        setError(obtenerMensajeError(err))
+      }
+    } finally {
+      guardandoRef.current = false
+      setGuardando(false)
+    }
+  }
+
   const columnas = [
     {
       key: 'nombre',
@@ -192,21 +252,58 @@ function Pacientes() {
       key: 'correo',
       label: 'Correo electrónico',
     },
+
+    {
+     key: 'activo',
+     label: 'Estado',
+     render: (activo) => (
+       <span
+         className={`estado-registro ${
+           activo ? 'activo' : 'suspendido'
+         }`}
+       >
+         {activo ? 'Activo' : 'Suspendido'}
+       </span>
+     ),
+    },
     ...(puedeModificar
       ? [
           {
             key: 'acciones',
             label: 'Acciones',
             render: (_, paciente) => (
-              <Button
-                variant="secondary"
-                icon={Pencil}
-                onClick={() => abrirEdicion(paciente)}
-                disabled={guardando}
-              >
-                Editar
-              </Button>
-            ),
+              <div className="acciones-registro">
+                {paciente.activo && (
+                  <Button
+                    variant="secondary"
+                    icon={Pencil}
+                    onClick={() => abrirEdicion(paciente)}
+                    disabled={guardando}
+                  >
+                    Editar
+                  </Button>
+                )}
+
+                {esAdmin && (
+                  <button
+                    type="button"
+                    className={`boton-estado ${
+                      paciente.activo ? 'suspender' : 'reactivar'
+                    }`}
+                    onClick={() => gestionarEstadoPaciente(paciente)}
+                    disabled={guardando}
+                  >
+                    {paciente.activo ? (
+                      <UserRoundMinus size={16} />
+                    ) : (
+                      <UserRoundCheck size={16} />
+                    )}
+
+                    {paciente.activo ? 'Suspender' : 'Reactivar'}
+                    </button>
+                  )}
+                </div>
+              ),
           },
         ]
       : []),
@@ -247,6 +344,25 @@ function Pacientes() {
           </Button>
         )}
       </div>
+
+      {esAdmin && (
+        <div className="filtros-estado">
+          {[
+            ['todos', 'Todos'],
+            ['activos', 'Activos'],
+            ['suspendidos', 'Suspendidos'],
+          ].map(([valor, etiqueta]) => (
+            <button
+              key={valor}
+              type="button"
+              className={filtroEstado === valor ? 'seleccionado' : ''}
+              onClick={() => setFiltroEstado(valor)}
+            >
+              {etiqueta}
+            </button>
+          ))}
+        </div>
+      )}
 
       {mensaje && (
         <p role="status" style={{ marginBottom: '16px' }}>

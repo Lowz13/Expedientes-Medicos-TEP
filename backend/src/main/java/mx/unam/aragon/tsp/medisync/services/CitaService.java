@@ -7,10 +7,16 @@ import mx.unam.aragon.tsp.medisync.models.Paciente;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
 import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
 import mx.unam.aragon.tsp.medisync.repositories.PacienteRepository;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -19,13 +25,16 @@ import java.util.Optional;
 public class CitaService {
 
     private final CitaRepository citaRepository;
+    private final MongoTemplate mongoTemplate;
     private final CorreoService correoService;
     private final MedicoRepository medicoRepository;
     private final PacienteRepository pacienteRepository;
 
     public CitaService(CitaRepository citaRepository, CorreoService correoService,
-                       MedicoRepository medicoRepository, PacienteRepository pacienteRepository) {
+                       MedicoRepository medicoRepository, PacienteRepository pacienteRepository,
+                       MongoTemplate mongoTemplate) {
         this.citaRepository = citaRepository;
+        this.mongoTemplate = mongoTemplate;
         this.correoService = correoService;
         this.medicoRepository = medicoRepository;
         this.pacienteRepository = pacienteRepository;
@@ -33,6 +42,16 @@ public class CitaService {
 
     // Registrar una nueva cita y enviar correo de confirmación
     public Cita crearCita(Cita cita) {
+        pacienteRepository.findByIdAndActivoTrue(cita.getPacienteId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "El paciente no existe o está suspendido"));
+
+        medicoRepository.findByIdAndActivoTrue(cita.getMedicoId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "El médico no existe o está suspendido"));
+
         if (citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
                 cita.getMedicoId(), cita.getFechaHora(), EstadoCita.CANCELADA)) {
             throw new ResponseStatusException(
@@ -91,6 +110,27 @@ public class CitaService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
                         "El usuario MEDICO no tiene un perfil de médico asociado"));
+    }
+
+    public void cancelarCitasFuturasDeMedico(String medicoId) {
+        cancelarCitasFuturas(Criteria.where("medicoId").is(medicoId));
+    }
+
+    public void cancelarCitasFuturasDePaciente(String pacienteId) {
+        cancelarCitasFuturas(Criteria.where("pacienteId").is(pacienteId));
+    }
+
+    private void cancelarCitasFuturas(Criteria titular) {
+        Query filtro = Query.query(titular
+                .and("estado").is(EstadoCita.PROGRAMADA)
+                .and("fechaHora").gt(LocalDateTime.now()));
+        try {
+            mongoTemplate.updateMulti(filtro, Update.update("estado", EstadoCita.CANCELADA), Cita.class);
+        } catch (DataAccessException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "El registro se suspendió, pero no se pudo confirmar la cancelación de todas sus citas futuras",
+                    e);
+        }
     }
 
     public Cita cancelarCita(String id) {

@@ -1,41 +1,22 @@
-import { useState, useEffect } from 'react'
 import Table from '../../components/Table'
 import { getCitas } from '../../services/citaService'
-import { listarPacientes } from '../../services/pacienteService'
+import { listarTodosPacientes } from '../../services/pacienteService'
 import { CalendarCheck } from 'lucide-react'
+import useConsultaAlVolver from '../../hooks/useConsultaAlVolver'
 import { formatearFechaHora } from '../../utils/formatoFecha'
 
+async function consultarAgenda(signal) {
+  const [citas, pacientes] = await Promise.all([
+    getCitas({ signal }),
+    listarTodosPacientes({ signal }),
+  ])
+  return { citas, pacientes }
+}
+
 function Agenda() {
-  const [citas, setCitas] = useState([])
-  const [pacientes, setPacientes] = useState([])
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    const cargarAgenda = async () => {
-      setCargando(true)
-      setError('')
-      try {
-        // El backend ya filtra por el JWT, no necesitamos enviar el medicoId
-        const [datosCitas, datosPacientes] = await Promise.all([
-          getCitas(),
-          listarPacientes()
-        ])
-
-        setCitas(datosCitas)
-        setPacientes(datosPacientes)
-      } catch (err) {
-        if (err.response?.status === 401 || err.response?.status === 403) {
-          setError('No tienes autorización para ver tu agenda.')
-        } else {
-          setError('Error al cargar la agenda. Verifica la conexión con el servidor.')
-        }
-      } finally {
-        setCargando(false)
-      }
-    }
-    cargarAgenda()
-  }, [])
+  const { datos, cargando, error } = useConsultaAlVolver(consultarAgenda)
+  const { citas = [], pacientes = [] } = datos ?? {}
+  const sinPermiso = [401, 403].includes(error?.response?.status)
 
   const columnas = [
     { key: 'fechaHora', label: 'Fecha y Hora', render: (fechaHora) => formatearFechaHora(fechaHora), },
@@ -69,9 +50,14 @@ function Agenda() {
       {/* Punto 6: Título actualizado */}
       <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}> <CalendarCheck size={24} aria-hidden="true" />Mi agenda médica</h2>
 
-      {error && <p style={{ color: 'var(--color-error)' }}>{error}</p>}
+      {error && (
+        <p style={{ color: 'var(--color-error)' }}>
+          {sinPermiso ? 'No tienes autorización para ver tu agenda.'
+            : 'Error al cargar la agenda. Verifica la conexión con el servidor.'}
+        </p>
+      )}
 
-      {cargando ? (
+      {cargando && !datos ? (
         <p>Cargando agenda...</p>
       ) : (
         <Table

@@ -62,6 +62,12 @@ public class SecurityConfig {
                 // Usuarios: exclusivo ADMIN
                 .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
 
+                // Prohibir la eliminación de médicos y pacientes
+                .requestMatchers(HttpMethod.DELETE,"/api/medicos/**","/api/pacientes/**").denyAll()
+
+                // Cambio de estado exclusivo de ADMIN
+                .requestMatchers(HttpMethod.PATCH,"/api/medicos/**","/api/pacientes/**").hasRole("ADMIN")
+
                 // Médicos: lectura ADMIN y RECEPCIONISTA; escritura exclusivo ADMIN
                 .requestMatchers(HttpMethod.GET, "/api/medicos/**").hasAnyRole("ADMIN", "RECEPCIONISTA")
                 .requestMatchers("/api/medicos/**").hasRole("ADMIN")
