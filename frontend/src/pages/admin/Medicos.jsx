@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import Table from '../../components/Table'
 import Input from '../../components/Input'
 import Button from '../../components/Button'
@@ -37,14 +38,15 @@ function obtenerMensajeError(error) {
 
 function Medicos() {
   const { sesion } = useAuth()
+  const { state } = useLocation()
   const esAdmin = sesion?.rol === 'ADMIN'
 
   const [medicos, setMedicos] = useState([])
-  const [busqueda, setBusqueda] = useState('')
+  const [busqueda, setBusqueda] = useState(() => esAdmin ? state?.busquedaMedico ?? '' : '')
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const guardandoRef = useRef(false)
-  const [mostrarFormulario, setMostrarFormulario] = useState(false)
+  const [mostrarFormulario, setMostrarFormulario] = useState(() => esAdmin && state?.registrarMedico === true)
   const [medicoEditando, setMedicoEditando] = useState(null)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')

@@ -54,3 +54,11 @@ export async function cambiarEstadoPaciente(id, activo) {
 
   return respuesta.data
 }
+
+export async function obtenerDatosClinicosPaciente(id, { signal } = {}) {
+  const respuesta = await apiClient.get(
+    `${RUTA_PACIENTES}/${encodeURIComponent(id)}/datos-clinicos`,
+    { signal }
+  )
+  return respuesta.data
+}

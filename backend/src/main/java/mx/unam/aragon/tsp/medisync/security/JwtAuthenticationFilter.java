@@ -2,6 +2,7 @@ package mx.unam.aragon.tsp.medisync.security;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -41,21 +42,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (jwtUtil.esTokenValido(token)) {
                 Claims claims = jwtUtil.extraerClaims(token);
                 String usuarioId = claims.getSubject();
-                String rol = claims.get("rol", String.class);
+                String versionSesion = claims.get("versionSesion", String.class);
 
-                boolean usuarioActivo = usuarioRepository.findById(usuarioId)
-                        .map(Usuario::isActivo)
-                        .orElse(false);
-
-                if (usuarioActivo && rol != null) {
-                    List<SimpleGrantedAuthority> authorities =
-                            List.of(new SimpleGrantedAuthority("ROLE_" + rol));
-
-                    UsernamePasswordAuthenticationToken auth =
-                            new UsernamePasswordAuthenticationToken(usuarioId, null, authorities);
-
-                    SecurityContextHolder.getContext().setAuthentication(auth);
-                }
+                usuarioRepository.findById(usuarioId)
+                        .filter(Usuario::isActivo)
+                        .filter(usuario -> usuario.getRol() != null)
+                        .filter(usuario -> Objects.equals(usuario.getVersionSesion(), versionSesion))
+                        .ifPresent(usuario -> {
+                            var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getRol().name()));
+                            var autenticacion = new UsernamePasswordAuthenticationToken(usuarioId, null, authorities);
+                            SecurityContextHolder.getContext().setAuthentication(autenticacion);
+                        });
             }
         }
 

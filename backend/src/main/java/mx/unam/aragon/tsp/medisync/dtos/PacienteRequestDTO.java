@@ -30,6 +30,8 @@ public class PacienteRequestDTO {
     private String alergias;
 
     private String antecedentes; // Información clínica sensible, protegida
+    private boolean incluyeAlergias;
+    private boolean incluyeAntecedentes;
 
     public PacienteRequestDTO() {
     }
@@ -54,8 +56,18 @@ public class PacienteRequestDTO {
     public void setCorreo(String correo) {this.correo = correo;}
 
     public String getAlergias() {return alergias;}
-    public void setAlergias(String alergias) {this.alergias = alergias;}
+    public void setAlergias(String alergias) {
+        this.alergias = alergias;
+        this.incluyeAlergias = true;
+    }
+
+    public boolean incluyeAlergias() { return incluyeAlergias; }
 
     public String getAntecedentes() {return antecedentes;}
-    public void setAntecedentes(String antecedentes) {this.antecedentes = antecedentes;}
+    public void setAntecedentes(String antecedentes) {
+        this.antecedentes = antecedentes;
+        this.incluyeAntecedentes = true;
+    }
+
+    public boolean incluyeAntecedentes() { return incluyeAntecedentes; }
 }

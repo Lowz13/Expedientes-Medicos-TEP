@@ -7,6 +7,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 import mx.unam.aragon.tsp.medisync.repositories.PacienteRepository;
+import mx.unam.aragon.tsp.medisync.dtos.PacienteDatosClinicosDTO;
 import mx.unam.aragon.tsp.medisync.dtos.PacienteRequestDTO;
 import mx.unam.aragon.tsp.medisync.dtos.PacienteResponseDTO;
 import mx.unam.aragon.tsp.medisync.models.Paciente;
@@ -62,6 +63,12 @@ public class PacienteService {
         return new PacienteResponseDTO(paciente);
     }
 
+    public PacienteDatosClinicosDTO buscarDatosClinicos(String id) {
+        Paciente paciente = pacienteRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+        return new PacienteDatosClinicosDTO(paciente);
+    }
+
     public PacienteResponseDTO actualizarPaciente(String id, PacienteRequestDTO dto){
         synchronized (citaService) {
             Paciente paciente = pacienteRepository.findByIdAndActivoTrue(id)
@@ -81,8 +88,12 @@ public class PacienteService {
             paciente.setFechaNacimiento(dto.getFechaNacimiento());
             paciente.setTelefono(dto.getTelefono().trim());
             paciente.setCorreo(dto.getCorreo() != null ? dto.getCorreo().trim() : null);
-            paciente.setAlergias(dto.getAlergias() != null ? dto.getAlergias().trim() : null);
-            paciente.setAntecedentes(dto.getAntecedentes());
+            if (dto.incluyeAlergias()) {
+                paciente.setAlergias(dto.getAlergias() != null ? dto.getAlergias().trim() : null);
+            }
+            if (dto.incluyeAntecedentes()) {
+                paciente.setAntecedentes(dto.getAntecedentes());
+            }
 
             Paciente actualizado = pacienteRepository.save(paciente);
             return new PacienteResponseDTO(actualizado);

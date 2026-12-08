@@ -1,13 +1,17 @@
 package mx.unam.aragon.tsp.medisync.services;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import com.mongodb.client.result.UpdateResult;
+import mx.unam.aragon.tsp.medisync.dtos.PacienteRequestDTO;
 import mx.unam.aragon.tsp.medisync.models.Cita;
 import mx.unam.aragon.tsp.medisync.models.EstadoCita;
 import mx.unam.aragon.tsp.medisync.models.Medico;
 import mx.unam.aragon.tsp.medisync.models.Paciente;
+import mx.unam.aragon.tsp.medisync.models.Rol;
 import mx.unam.aragon.tsp.medisync.models.Usuario;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
 import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
@@ -16,6 +20,8 @@ import mx.unam.aragon.tsp.medisync.repositories.UsuarioRepository;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -67,24 +73,41 @@ class SuspensionCitasTest {
     @InjectMocks
     private CitaService citaService;
 
-    @Test
-    void suspendeMedicoYCuentaYCancelaSoloSusCitasFuturasProgramadas() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void suspendeMedicoYCuentaYCancelaSoloSusCitasFuturasProgramadas(boolean desdeUsuarios) {
         Medico medico = new Medico();
         medico.setId("medico-123");
         medico.setUsuarioId("usuario-123");
         Usuario usuario = new Usuario();
+        usuario.setId(medico.getUsuarioId());
+        usuario.setRol(Rol.MEDICO);
         when(medicoRepository.findById(medico.getId())).thenReturn(Optional.of(medico));
         when(usuarioRepository.findById(medico.getUsuarioId())).thenReturn(Optional.of(usuario));
         when(medicoRepository.save(medico)).thenReturn(medico);
         MedicoService medicoService = new MedicoService(
                 medicoRepository, usuarioRepository, passwordEncoder, citaService);
 
+        Predicate<Boolean> cambiarEstado = activo -> medicoService.cambiarEstadoMedico(medico.getId(), activo).isActivo();
+        if (desdeUsuarios) {
+            Usuario admin = new Usuario();
+            admin.setId("admin");
+            admin.setRol(Rol.ADMIN);
+            when(usuarioRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+            when(medicoRepository.findByUsuarioId(usuario.getId())).thenReturn(Optional.of(medico));
+            UsuarioService usuarioService = new UsuarioService(
+                    usuarioRepository, medicoRepository, medicoService, citaService, passwordEncoder);
+            cambiarEstado = activo -> usuarioService.cambiarEstado(usuario.getId(), activo, admin.getId()).isActivo();
+        }
+
         LocalDateTime antesDeSuspender = LocalDateTime.now();
-        assertFalse(medicoService.cambiarEstadoMedico(medico.getId(), false).isActivo());
+        assertFalse(cambiarEstado.test(false));
+        assertFalse(medico.isActivo());
         assertFalse(usuario.isActivo());
         verificarActualizacionDeCitas("medicoId", medico.getId(), antesDeSuspender);
 
-        assertTrue(medicoService.cambiarEstadoMedico(medico.getId(), true).isActivo());
+        assertTrue(cambiarEstado.test(true));
+        assertTrue(medico.isActivo());
         assertTrue(usuario.isActivo());
         verify(usuarioRepository, times(2)).save(usuario);
         verifyNoMoreInteractions(mongoTemplate);
@@ -121,6 +144,30 @@ class SuspensionCitasTest {
         assertFalse(pacienteService.cambiarEstadoPaciente(paciente.getId(), false).isActivo());
         verify(mongoTemplate, times(2))
                 .updateMulti(any(Query.class), any(UpdateDefinition.class), eq(Cita.class));
+    }
+
+    @Test
+    void editarDatosBasicosDePacienteConservaLosCamposClinicosOmitidos() {
+        Paciente paciente = new Paciente();
+        paciente.setId("paciente-123");
+        paciente.setAlergias("Registro de alergias");
+        paciente.setAntecedentes("Registro de antecedentes");
+        when(pacienteRepository.findByIdAndActivoTrue(paciente.getId())).thenReturn(Optional.of(paciente));
+        when(pacienteRepository.save(paciente)).thenReturn(paciente);
+        PacienteService servicio = new PacienteService(pacienteRepository, citaService);
+        var datosBasicos = new PacienteRequestDTO();
+        datosBasicos.setNombre("Ana");
+        datosBasicos.setApellidoPaterno("Pérez");
+        datosBasicos.setApellidoMaterno("Ruiz");
+        datosBasicos.setFechaNacimiento(LocalDate.of(1990, 1, 1));
+        datosBasicos.setTelefono("5555555555");
+
+        servicio.actualizarPaciente(paciente.getId(), datosBasicos);
+
+        assertEquals("Ana", paciente.getNombre());
+        assertEquals("Registro de alergias", paciente.getAlergias());
+        assertEquals("Registro de antecedentes", paciente.getAntecedentes());
+        verify(pacienteRepository).save(paciente);
     }
 
     private Paciente pacienteRegistrado() {

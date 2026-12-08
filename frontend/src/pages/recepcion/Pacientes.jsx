@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Table from '../../components/Table'
 import Input from '../../components/Input'
+import IndicadoresEstado from '../../components/IndicadoresEstado'
 import Button from '../../components/Button'
 import PacienteForm from '../../components/PacienteForm'
 import { useAuth } from '../../auth/useAuth'
@@ -34,16 +35,17 @@ function obtenerMensajeError(error) {
   return 'Ocurrió un error al procesar la solicitud.'
 }
 
-function Pacientes() {
+function Pacientes({ vistaAdministrativa = false }) {
   const { sesion } = useAuth()
   const esAdmin = sesion?.rol === 'ADMIN'
   const [filtroEstado, setFiltroEstado] = useState('todos')
 
-  const [pacientes, setPacientes] = useState([])
+  const [pacientes, setPacientes] = useState(null)
   const [busqueda, setBusqueda] = useState('')
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const guardandoRef = useRef(false)
+  const vistaRef = useRef(null)
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [pacienteEditando, setPacienteEditando] = useState(null)
   const [mensaje, setMensaje] = useState('')
@@ -54,39 +56,26 @@ function Pacientes() {
   )
 
   useEffect(() => {
-    let activo = true
+    const vista = new AbortController()
+    vistaRef.current = vista
+    const { signal } = vista
+    const solicitud = esAdmin ? listarTodosPacientes({ signal }) : listarPacientes('', { signal })
 
-    async function cargarPacientes() {
-      setCargando(true)
-      setError('')
-
-      try {
-        const datos = esAdmin
-          ? await listarTodosPacientes()
-          : await listarPacientes()
-
-        if (activo) {
-          setPacientes(datos)
-        }
-      } catch (err) {
-        if (activo) {
-          setError(obtenerMensajeError(err))
-        }
-      } finally {
-        if (activo) {
-          setCargando(false)
-        }
+    void solicitud.then(
+      (datos) => {
+        if (!signal.aborted) setPacientes(datos)
+      },
+      (err) => {
+        if (!signal.aborted) setError(obtenerMensajeError(err))
       }
-    }
+    ).finally(() => {
+      if (!signal.aborted) setCargando(false)
+    })
 
-    cargarPacientes()
-
-    return () => {
-      activo = false
-    }
+    return () => vista.abort()
   }, [esAdmin])
 
-  const pacientesFiltrados = pacientes.filter((paciente) => {
+  const pacientesFiltrados = (pacientes ?? []).filter((paciente) => {
     if (filtroEstado === 'activos' && !paciente.activo) {
       return false
     }
@@ -95,6 +84,7 @@ function Pacientes() {
       return false
     }
     const texto = [
+      vistaAdministrativa ? paciente.id : null,
       paciente.nombre,
       paciente.apellidoPaterno,
       paciente.apellidoMaterno,
@@ -136,6 +126,9 @@ function Pacientes() {
   async function guardarPaciente(datos) {
     if (!puedeModificar || guardandoRef.current) return
 
+    const signal = vistaRef.current?.signal
+    if (!signal || signal.aborted) return
+
     guardandoRef.current = true
     setGuardando(true)
     setMensaje('')
@@ -148,6 +141,7 @@ function Pacientes() {
           datos
         )
 
+        if (signal.aborted) return
         setPacientes((anteriores) =>
           anteriores.map((paciente) =>
             paciente.id === actualizado.id
@@ -160,7 +154,8 @@ function Pacientes() {
       } else {
         const creado = await crearPaciente(datos)
 
-        setPacientes((anteriores) => [...anteriores, creado])
+        if (signal.aborted) return
+        setPacientes((anteriores) => [...(anteriores ?? []), creado])
 
         setMensaje('Paciente registrado correctamente.')
       }
@@ -168,10 +163,11 @@ function Pacientes() {
       setMostrarFormulario(false)
       setPacienteEditando(null)
     } catch (err) {
+      if (signal.aborted) return
       setError(obtenerMensajeError(err))
     } finally {
       guardandoRef.current = false
-      setGuardando(false)
+      if (!signal.aborted) setGuardando(false)
     }
   }
 
@@ -191,6 +187,9 @@ function Pacientes() {
 
     if (!confirmado) return
 
+    const signal = vistaRef.current?.signal
+    if (!signal || signal.aborted) return
+
     guardandoRef.current = true
     setGuardando(true)
     setMensaje('')
@@ -202,6 +201,7 @@ function Pacientes() {
         nuevoEstado
       )
 
+      if (signal.aborted) return
       setPacientes((anteriores) =>
         anteriores.map((item) =>
           item.id === actualizado.id ? actualizado : item
@@ -214,6 +214,7 @@ function Pacientes() {
           : 'Paciente suspendido. Se cancelaron las citas futuras pendientes, si las había.'
       )
     } catch (err) {
+      if (signal.aborted) return
       if (!err.response || err.response.status >= 500) {
         setError(nuevoEstado
           ? 'No se pudo confirmar la reactivación. Vuelve a intentarlo.'
@@ -223,11 +224,12 @@ function Pacientes() {
       }
     } finally {
       guardandoRef.current = false
-      setGuardando(false)
+      if (!signal.aborted) setGuardando(false)
     }
   }
 
   const columnas = [
+    ...(vistaAdministrativa ? [{ key: 'id', label: 'ID' }] : []),
     {
       key: 'nombre',
       label: 'Nombre completo',
@@ -240,10 +242,7 @@ function Pacientes() {
           .filter(Boolean)
           .join(' '),
     },
-    {
-      key: 'fechaNacimiento',
-      label: 'Fecha de nacimiento',
-    },
+    ...(!vistaAdministrativa ? [{ key: 'fechaNacimiento', label: 'Fecha de nacimiento' }] : []),
     {
       key: 'telefono',
       label: 'Teléfono',
@@ -311,6 +310,9 @@ function Pacientes() {
 
   return (
     <section>
+      {vistaAdministrativa && esAdmin && pacientes && (
+        <IndicadoresEstado registros={pacientes} entidad="pacientes" />
+      )}
       <div
         style={{
           display: 'flex',
@@ -326,7 +328,7 @@ function Pacientes() {
             id="buscar-paciente"
             label="Buscar paciente"
             icon={Search}
-            placeholder="Nombre, apellido, teléfono o correo"
+            placeholder={vistaAdministrativa ? 'Nombre completo o ID' : 'Nombre, apellido, teléfono o correo'}
             value={busqueda}
             onChange={(evento) =>
               setBusqueda(evento.target.value)
@@ -338,7 +340,7 @@ function Pacientes() {
           <Button
             icon={UserRoundPlus}
             onClick={abrirRegistro}
-            disabled={guardando}
+            disabled={guardando || cargando}
           >
             Registrar paciente
           </Button>
@@ -390,6 +392,8 @@ function Pacientes() {
             onGuardar={guardarPaciente}
             onCancelar={cerrarFormulario}
             guardando={guardando}
+            soloDatosBasicos={vistaAdministrativa}
+            permitirLecturaClinica={esAdmin}
           />
 
           {guardando && (
@@ -402,7 +406,7 @@ function Pacientes() {
 
       {cargando ? (
         <p role="status">Cargando pacientes...</p>
-      ) : error && pacientes.length === 0 ? null : (
+      ) : error && !pacientes?.length ? null : (
         <Table
           columns={columnas}
           data={pacientesFiltrados}
