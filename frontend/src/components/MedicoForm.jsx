@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import Input from './Input'
+import HorariosMedico from './HorariosMedico'
+import { diasLaborales, validarIntervalos } from '../utils/horariosLaborales'
+import { fechaLocal } from '../utils/formatoFecha'
 import Button from './Button'
-import {UserRound,CalendarDays,Phone,Stethoscope,IdCard,AtSign,Mail,LockKeyhole,CalendarClock,Save,X,UserRoundPlus} from 'lucide-react'
+import {UserRound,CalendarDays,Phone,Stethoscope,IdCard,AtSign,Mail,LockKeyhole,Save,X,UserRoundPlus} from 'lucide-react'
 
 const camposIniciales = {
   nombre: '',
@@ -14,15 +17,7 @@ const camposIniciales = {
   username: '',
   correo: '',
   password: '',
-  horarios: [],
-}
-
-function fechaLocal() {
-  const hoy = new Date()
-  const anio = hoy.getFullYear()
-  const mes = String(hoy.getMonth() + 1).padStart(2, '0')
-  const dia = String(hoy.getDate()).padStart(2, '0')
-  return `${anio}-${mes}-${dia}`
+  horariosLaborales: [],
 }
 
 function MedicoForm({ medico = null, onGuardar, onCancelar, guardando = false }) {
@@ -32,12 +27,22 @@ function MedicoForm({ medico = null, onGuardar, onCancelar, guardando = false })
     ...camposIniciales,
     ...medico,
     password: '',
-    horarios: Array.isArray(medico?.horarios)
-      ? medico.horarios.join('\n')
-      : '',
+    horariosLaborales: medico?.horariosLaborales ?? [],
   }))
 
   const [errores, setErrores] = useState({})
+  const [horariosModificados, setHorariosModificados] = useState(false)
+
+  function cambiarIntervalosDeDia(dia, intervalos) {
+    setHorariosModificados(true)
+    setFormulario((anterior) => ({
+      ...anterior,
+      horariosLaborales: [
+        ...anterior.horariosLaborales.filter((horario) => horario.dia !== dia),
+        ...intervalos,
+      ],
+    }))
+  }
 
   function actualizarCampo(evento) {
     const { name, value } = evento.target
@@ -125,17 +130,17 @@ function MedicoForm({ medico = null, onGuardar, onCancelar, guardando = false })
       cedulaProfesional: formulario.cedulaProfesional.trim(),
       username: formulario.username.trim(),
       correo: formulario.correo.trim(),
-      horarios: formulario.horarios
-        .split('\n')
-        .map((horario) => horario.trim())
-        .filter(Boolean),
+      ...(!esEdicion || horariosModificados ? { horariosLaborales: formulario.horariosLaborales } : {}),
       password: formulario.password,
     }
 
     const nuevosErrores = validar(datos)
     setErrores(nuevosErrores)
 
-    if (Object.keys(nuevosErrores).length > 0) {
+    const horariosInvalidos = diasLaborales.some(([dia]) =>
+      validarIntervalos(formulario.horariosLaborales.filter((intervalo) => intervalo.dia === dia))
+    )
+    if (Object.keys(nuevosErrores).length > 0 || horariosInvalidos) {
       return
     }
 
@@ -260,40 +265,12 @@ function MedicoForm({ medico = null, onGuardar, onCancelar, guardando = false })
           ))}
         </div>
 
-        <div
-          className="medisync-input-group"
-          style={{ marginBottom: '20px' }}
-        >
-          <label
-            className="medisync-input-label"
-            htmlFor="medico-horarios"
-          >
-            <CalendarClock
-              size={16}
-              className="medisync-input-label-icon"
-              aria-hidden="true"
-            />
-            <span>Horarios disponibles</span>
-          </label>
-
-          <textarea
-            id="medico-horarios"
-            name="horarios"
-            className="medisync-input"
-            value={formulario.horarios}
-            onChange={actualizarCampo}
-            rows={4}
-            placeholder={
-              'Lunes 09:00-14:00\n' +
-              'Martes 09:00-14:00'
-            }
-            style={{ resize: 'vertical' }}
-          />
-
-          <small style={{ color: 'var(--color-muted)' }}>
-            Escribe un horario por línea.
-          </small>
-        </div>
+        <HorariosMedico
+          horarios={formulario.horariosLaborales}
+          horariosAnteriores={medico?.horariosLaborales?.length ? [] : medico?.horarios ?? []}
+          onCambiarDia={cambiarIntervalosDeDia}
+          disabled={guardando}
+        />
 
         <div
           style={{
@@ -308,7 +285,7 @@ function MedicoForm({ medico = null, onGuardar, onCancelar, guardando = false })
             variant="secondary"
             icon={X}
             onClick={onCancelar}
-            diabled={guardando}
+            disabled={guardando}
           >
             Cancelar
           </Button>

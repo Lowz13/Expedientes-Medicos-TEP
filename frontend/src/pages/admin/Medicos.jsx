@@ -6,6 +6,7 @@ import MedicoForm from '../../components/MedicoForm'
 import { useAuth } from '../../auth/useAuth'
 import { listarMedicos, listarTodosMedicos, crearMedico, actualizarMedico, cambiarEstadoMedico, } from '../../services/medicoService'
 import { Pencil, Search, UserRoundPlus, UserRoundMinus, UserRoundCheck, } from 'lucide-react'
+import { diasLaborales } from '../../utils/horariosLaborales'
 import '../../styles/gestionEstados.css'
 
 function obtenerMensajeError(error) {
@@ -20,11 +21,11 @@ function obtenerMensajeError(error) {
   }
 
   if (estado === 400) {
-    return 'Los datos enviados no son válidos. Revisa el formulario.'
+    return error.response.data?.detail || 'Los datos enviados no son válidos. Revisa el formulario.'
   }
 
   if (estado === 409) {
-    return 'El nombre de usuario, correo o cédula profesional ya está registrado.'
+    return error.response.data?.detail || 'El nombre de usuario, correo o cédula profesional ya está registrado.'
   }
 
   if (!error.response) {
@@ -268,12 +269,25 @@ function Medicos() {
       label: 'Correo electrónico',
     },
     {
-      key: 'horarios',
+      key: 'horariosLaborales',
       label: 'Horarios',
-      render: (horarios) =>
-        Array.isArray(horarios) && horarios.length > 0
-          ? horarios.join(', ')
-          : 'Sin horarios registrados',
+      render: (horarios, medico) => horarios?.length ? (
+        <div>
+          {diasLaborales.map(([dia, nombre]) => {
+            const intervalos = horarios.filter((horario) => horario.dia === dia)
+            return intervalos.length > 0 && (
+              <div key={dia}>
+                <strong>{nombre}</strong> {intervalos.map(({ horaInicio, horaFin }) => `${horaInicio}–${horaFin}`).join(', ')}
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <div>
+          <strong>Requiere configuración por ADMIN</strong>
+          {medico.horarios?.length > 0 && <div>{medico.horarios.join(', ')}</div>}
+        </div>
+      ),
     },
 
     {

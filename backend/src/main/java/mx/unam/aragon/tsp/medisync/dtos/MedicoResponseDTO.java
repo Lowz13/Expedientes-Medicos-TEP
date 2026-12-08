@@ -1,6 +1,7 @@
 package mx.unam.aragon.tsp.medisync.dtos;
 
 import java.util.List;
+import mx.unam.aragon.tsp.medisync.models.HorarioLaboral;
 import mx.unam.aragon.tsp.medisync.models.Medico;
 
 public class MedicoResponseDTO {
@@ -16,6 +17,7 @@ public class MedicoResponseDTO {
     private String especialidad;
     private String cedulaProfesional;
     private List<String> horarios;
+    private List<HorarioLaboral> horariosLaborales;
     private boolean activo;
 
     public MedicoResponseDTO() {}
@@ -32,6 +34,7 @@ public class MedicoResponseDTO {
         this.especialidad = medico.getEspecialidad();
         this.cedulaProfesional = medico.getCedulaProfesional();
         this.horarios = medico.getHorarios();
+        this.horariosLaborales = medico.horariosEfectivos();
         this.activo = medico.isActivo();
     }
 
@@ -64,6 +67,11 @@ public class MedicoResponseDTO {
 
     public String getCedulaProfesional() { return cedulaProfesional; }
     public void setCedulaProfesional(String cedulaProfesional) { this.cedulaProfesional = cedulaProfesional; }
+
+    public List<HorarioLaboral> getHorariosLaborales() { return horariosLaborales; }
+    public void setHorariosLaborales(List<HorarioLaboral> horariosLaborales) {
+        this.horariosLaborales = horariosLaborales;
+    }
 
     public List<String> getHorarios() { return horarios; }
     public void setHorarios(List<String> horarios) { this.horarios = horarios; }

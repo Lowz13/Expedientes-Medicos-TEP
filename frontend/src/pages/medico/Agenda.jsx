@@ -3,7 +3,7 @@ import { getCitas } from '../../services/citaService'
 import { listarTodosPacientes } from '../../services/pacienteService'
 import { CalendarCheck } from 'lucide-react'
 import useConsultaAlVolver from '../../hooks/useConsultaAlVolver'
-import { formatearFechaHora } from '../../utils/formatoFecha'
+import { formatearIntervaloCita } from '../../utils/formatoFecha'
 
 async function consultarAgenda(signal) {
   const [citas, pacientes] = await Promise.all([
@@ -19,7 +19,7 @@ function Agenda() {
   const sinPermiso = [401, 403].includes(error?.response?.status)
 
   const columnas = [
-    { key: 'fechaHora', label: 'Fecha y Hora', render: (fechaHora) => formatearFechaHora(fechaHora), },
+    { key: 'fechaHora', label: 'Fecha y horario', render: (fechaHora, cita) => formatearIntervaloCita(fechaHora, cita.duracionMinutos), },
     { 
       key: 'paciente', 
       label: 'Paciente',

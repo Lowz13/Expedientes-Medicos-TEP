@@ -63,28 +63,30 @@ public class PacienteService {
     }
 
     public PacienteResponseDTO actualizarPaciente(String id, PacienteRequestDTO dto){
-        Paciente paciente = pacienteRepository.findByIdAndActivoTrue(id)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente no encontrado"));
-        
-        if (dto.getCorreo() != null && !dto.getCorreo().isBlank()){
-            pacienteRepository.findByCorreoAndActivoTrue(dto.getCorreo().trim()).ifPresent(existente-> {
-                if (!existente.getId().equals(id)) {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo electrónico ya está registrado");
-                }
-            });
+        synchronized (citaService) {
+            Paciente paciente = pacienteRepository.findByIdAndActivoTrue(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Paciente no encontrado"));
+
+            if (dto.getCorreo() != null && !dto.getCorreo().isBlank()){
+                pacienteRepository.findByCorreoAndActivoTrue(dto.getCorreo().trim()).ifPresent(existente-> {
+                    if (!existente.getId().equals(id)) {
+                        throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo electrónico ya está registrado");
+                    }
+                });
+            }
+
+            paciente.setNombre(dto.getNombre().trim());
+            paciente.setApellidoPaterno(dto.getApellidoPaterno().trim());
+            paciente.setApellidoMaterno(dto.getApellidoMaterno().trim());
+            paciente.setFechaNacimiento(dto.getFechaNacimiento());
+            paciente.setTelefono(dto.getTelefono().trim());
+            paciente.setCorreo(dto.getCorreo() != null ? dto.getCorreo().trim() : null);
+            paciente.setAlergias(dto.getAlergias() != null ? dto.getAlergias().trim() : null);
+            paciente.setAntecedentes(dto.getAntecedentes());
+
+            Paciente actualizado = pacienteRepository.save(paciente);
+            return new PacienteResponseDTO(actualizado);
         }
-
-        paciente.setNombre(dto.getNombre().trim());
-        paciente.setApellidoPaterno(dto.getApellidoPaterno().trim());
-        paciente.setApellidoMaterno(dto.getApellidoMaterno().trim());
-        paciente.setFechaNacimiento(dto.getFechaNacimiento());
-        paciente.setTelefono(dto.getTelefono().trim());
-        paciente.setCorreo(dto.getCorreo() != null ? dto.getCorreo().trim() : null);
-        paciente.setAlergias(dto.getAlergias() != null ? dto.getAlergias().trim() : null);
-        paciente.setAntecedentes(dto.getAntecedentes());
-
-        Paciente actualizado = pacienteRepository.save(paciente);
-        return new PacienteResponseDTO(actualizado);
     }
 
     public List<PacienteResponseDTO> listarTodosPacientes() {
@@ -96,25 +98,26 @@ public class PacienteService {
 
     public PacienteResponseDTO cambiarEstadoPaciente(
             String id, boolean activo) {
+        synchronized (citaService) {
+            Paciente paciente = pacienteRepository.findById(id)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Paciente no encontrado"));
 
-        Paciente paciente = pacienteRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Paciente no encontrado"));
+            paciente.setActivo(activo);
+            Paciente actualizado;
+            try {
+                actualizado = pacienteRepository.save(paciente);
+            } catch (DataAccessException e) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "No se pudo confirmar el cambio de estado del paciente", e);
+            }
 
-        paciente.setActivo(activo);
-        Paciente actualizado;
-        try {
-            actualizado = pacienteRepository.save(paciente);
-        } catch (DataAccessException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "No se pudo confirmar el cambio de estado del paciente", e);
+            if (!activo) {
+                citaService.cancelarCitasFuturasDePaciente(id);
+            }
+
+            return new PacienteResponseDTO(actualizado);
         }
-
-        if (!activo) {
-            citaService.cancelarCitasFuturasDePaciente(id);
-        }
-
-        return new PacienteResponseDTO(actualizado);
     }
 }

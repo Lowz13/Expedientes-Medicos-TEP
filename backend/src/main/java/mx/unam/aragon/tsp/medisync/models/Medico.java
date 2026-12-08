@@ -21,6 +21,7 @@ public class Medico {
     private String especialidad;
     private String cedulaProfesional;
     private List<String> horarios; // Franjas u horarios disponibles
+    private List<HorarioLaboral> horariosLaborales;
     private boolean activo = true;
 
     public Medico() {
@@ -63,6 +64,21 @@ public class Medico {
 
     public String getCedulaProfesional() { return cedulaProfesional; }
     public void setCedulaProfesional(String cedulaProfesional) { this.cedulaProfesional = cedulaProfesional; }
+
+    // El campo estructurado ausente identifica documentos anteriores al selector semanal.
+    public List<HorarioLaboral> horariosEfectivos() {
+        if (horariosLaborales != null) return horariosLaborales;
+        try {
+            return HorarioLaboral.convertir(horarios);
+        } catch (IllegalArgumentException e) {
+            return List.of();
+        }
+    }
+
+    public List<HorarioLaboral> getHorariosLaborales() { return horariosLaborales; }
+    public void setHorariosLaborales(List<HorarioLaboral> horariosLaborales) {
+        this.horariosLaborales = horariosLaborales;
+    }
 
     public List<String> getHorarios() { return horarios; }
     public void setHorarios(List<String> horarios) { this.horarios = horarios; }
