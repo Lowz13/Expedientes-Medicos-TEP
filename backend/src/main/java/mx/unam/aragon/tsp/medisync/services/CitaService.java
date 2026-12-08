@@ -1,7 +1,9 @@
 package mx.unam.aragon.tsp.medisync.services;
 
+import mx.unam.aragon.tsp.medisync.dtos.DisponibilidadCitaDTO;
 import mx.unam.aragon.tsp.medisync.models.Cita;
 import mx.unam.aragon.tsp.medisync.models.EstadoCita;
+import mx.unam.aragon.tsp.medisync.models.HorarioLaboral;
 import mx.unam.aragon.tsp.medisync.models.Medico;
 import mx.unam.aragon.tsp.medisync.models.Paciente;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
@@ -16,7 +18,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -42,23 +47,7 @@ public class CitaService {
 
     // Registrar una nueva cita y enviar correo de confirmación
     public Cita crearCita(Cita cita) {
-        pacienteRepository.findByIdAndActivoTrue(cita.getPacienteId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "El paciente no existe o está suspendido"));
-
-        medicoRepository.findByIdAndActivoTrue(cita.getMedicoId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "El médico no existe o está suspendido"));
-
-        if (citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
-                cita.getMedicoId(), cita.getFechaHora(), EstadoCita.CANCELADA)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "El médico ya tiene una cita en esa fecha y hora");
-        }
-
-        Cita nuevaCita = citaRepository.save(cita);
+        Cita nuevaCita = guardarCitaDisponible(cita);
 
         try {
             Optional<Paciente> paciente = pacienteRepository.findByIdAndActivoTrue(nuevaCita.getPacienteId());
@@ -77,6 +66,119 @@ public class CitaService {
         }
 
         return nuevaCita;
+    }
+
+    // Las ediciones de jornada y suspensiones usan este mismo monitor en la instancia local.
+    private synchronized Cita guardarCitaDisponible(Cita cita) {
+        Medico medico = obtenerParticipantesActivos(cita.getMedicoId(), cita.getPacienteId());
+        validarDuracion(cita.getDuracionMinutos());
+        LocalDateTime inicio = cita.getFechaHora();
+        if (inicio == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica la fecha y hora de la cita");
+        }
+
+        LocalDateTime fin = cita.calcularFin();
+        List<HorarioLaboral> semana = medico.horariosEfectivos();
+        if (semana.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Este médico aún no tiene horarios laborales configurados. Contacta al administrador");
+        }
+        String motivo = motivoHorario(jornadaPara(semana, inicio.toLocalDate()), inicio, fin, LocalDateTime.now());
+        if (motivo != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, motivo);
+        }
+        if (hayTraslape(buscarPosiblesTraslapes(cita.getMedicoId(), cita.getPacienteId(), inicio, fin), inicio, fin)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "El médico o el paciente ya tiene una cita que coincide con ese horario");
+        }
+        cita.setDuracionMinutos(cita.getDuracionMinutos());
+        return citaRepository.save(cita);
+    }
+
+    public DisponibilidadCitaDTO consultarDisponibilidad(
+            String medicoId, String pacienteId, LocalDate fecha, int duracionMinutos) {
+        validarDuracion(duracionMinutos);
+        Medico medico = obtenerParticipantesActivos(medicoId, pacienteId);
+        List<HorarioLaboral> semana = medico.horariosEfectivos();
+        List<HorarioLaboral> jornada = jornadaPara(semana, fecha);
+        if (jornada.isEmpty()) {
+            return new DisponibilidadCitaDTO(!semana.isEmpty(), jornada, List.of());
+        }
+
+        LocalDateTime comienzoDelDia = fecha.atStartOfDay();
+        List<Cita> citas = buscarPosiblesTraslapes(
+                medicoId, pacienteId, comienzoDelDia, comienzoDelDia.plusDays(1));
+        LocalDateTime ahora = LocalDateTime.now();
+        List<DisponibilidadCitaDTO.Opcion> opciones = new ArrayList<>();
+        for (HorarioLaboral intervalo : jornada) {
+            LocalDateTime limite = fecha.atTime(LocalTime.parse(intervalo.horaFin()));
+            for (LocalDateTime inicio = fecha.atTime(LocalTime.parse(intervalo.horaInicio()));
+                    !inicio.plusMinutes(duracionMinutos).isAfter(limite); inicio = inicio.plusMinutes(15)) {
+                LocalDateTime fin = inicio.plusMinutes(duracionMinutos);
+                String motivo = motivoHorario(jornada, inicio, fin, ahora);
+                if (motivo == null && hayTraslape(citas, inicio, fin)) {
+                    motivo = "Horario ocupado";
+                }
+                opciones.add(new DisponibilidadCitaDTO.Opcion(inicio, fin, motivo == null, motivo));
+            }
+        }
+        return new DisponibilidadCitaDTO(true, jornada, opciones);
+    }
+
+    private Medico obtenerParticipantesActivos(String medicoId, String pacienteId) {
+        if (pacienteId == null || pacienteId.isBlank() || medicoId == null || medicoId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un médico y un paciente");
+        }
+        pacienteRepository.findByIdAndActivoTrue(pacienteId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "El paciente no existe o está suspendido"));
+        return medicoRepository.findByIdAndActivoTrue(medicoId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "El médico no existe o está suspendido"));
+    }
+
+    private static void validarDuracion(int duracionMinutos) {
+        if (!Cita.duracionValida(duracionMinutos)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La duración debe ser de 15, 30, 45 o 60 minutos");
+        }
+    }
+
+    private static List<HorarioLaboral> jornadaPara(List<HorarioLaboral> semana, LocalDate fecha) {
+        return semana.stream()
+                .filter(intervalo -> intervalo.dia() == HorarioLaboral.Dia.de(fecha.getDayOfWeek()))
+                .toList();
+    }
+
+    private static String motivoHorario(
+            List<HorarioLaboral> jornada, LocalDateTime inicio, LocalDateTime fin, LocalDateTime ahora) {
+        if (inicio.isBefore(ahora)) return "La hora de inicio ya pasó";
+        if (jornada.isEmpty()) return "El médico no tiene horario laboral para la fecha seleccionada";
+        if (!HorarioLaboral.contiene(jornada, inicio, fin)) {
+            return "La cita completa debe quedar dentro de un intervalo laboral del médico";
+        }
+        return null;
+    }
+
+    private List<Cita> buscarPosiblesTraslapes(
+            String medicoId, String pacienteId, LocalDateTime inicio, LocalDateTime fin) {
+        return citaRepository.buscarPosiblesTraslapes(
+                medicoId, pacienteId, inicio.minusMinutes(Cita.DURACION_MAXIMA), fin);
+    }
+
+    private static boolean hayTraslape(List<Cita> citas, LocalDateTime inicio, LocalDateTime fin) {
+        return citas.stream().anyMatch(cita -> cita.getEstado() != EstadoCita.CANCELADA
+                && inicio.isBefore(cita.calcularFin()) && fin.isAfter(cita.getFechaHora()));
+    }
+
+    public void verificarCambioDeHorario(String medicoId, List<HorarioLaboral> horarios) {
+        boolean hayCitasIncompatibles = citaRepository.findByMedicoIdAndEstadoAndFechaHoraAfter(
+                        medicoId, EstadoCita.PROGRAMADA, LocalDateTime.now()).stream()
+                .anyMatch(cita -> !HorarioLaboral.contiene(horarios, cita.getFechaHora(), cita.calcularFin()));
+        if (hayCitasIncompatibles) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Hay citas futuras incompatibles con el nuevo horario. Gestiona esas citas antes de cambiarlo");
+        }
     }
 
     // Consultar todas las citas registradas
@@ -133,7 +235,7 @@ public class CitaService {
         }
     }
 
-    public Cita cancelarCita(String id) {
+    public synchronized Cita cancelarCita(String id) {
         Cita cita = citaRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Cita no encontrada con el ID: " + id));

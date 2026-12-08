@@ -1,0 +1,75 @@
+.medisync-horarios,
+.medisync-horario-dia {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 12px;
+}
+
+.medisync-horarios {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.medisync-horarios > legend svg {
+  vertical-align: middle;
+  color: var(--color-primary);
+}
+
+.medisync-horario-dia legend,
+.medisync-horario-campo {
+  font-weight: 600;
+}
+
+.medisync-intervalo,
+.medisync-cita-campos,
+.medisync-cita-horas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+
+.medisync-intervalo {
+  margin: 10px 0;
+}
+
+.medisync-horario-campo {
+  display: grid;
+  gap: 4px;
+}
+
+.medisync-cita-campos > * {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.medisync-cita-horas {
+  margin: 12px 0;
+}
+
+.medisync-cita-hora {
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary);
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.medisync-cita-hora[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.medisync-cita-hora:disabled {
+  background: var(--color-background);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.medisync-horario-error {
+  color: var(--color-error);
+}

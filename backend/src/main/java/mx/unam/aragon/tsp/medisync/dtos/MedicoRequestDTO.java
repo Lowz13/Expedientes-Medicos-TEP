@@ -2,6 +2,7 @@ package mx.unam.aragon.tsp.medisync.dtos;
 
 import java.time.LocalDate;
 import java.util.List;
+import mx.unam.aragon.tsp.medisync.models.HorarioLaboral;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Past;
@@ -31,6 +32,7 @@ public class MedicoRequestDTO {
     private String cedulaProfesional;
 
     private List<String> horarios;
+    private List<HorarioLaboral> horariosLaborales;
 
     @NotBlank(message = "El nombre de usuario es obligatorio")
     @Size(min = 4, max = 30, message = "El usuario debe tener entre 4 y 30 caracteres")
@@ -66,6 +68,11 @@ public class MedicoRequestDTO {
 
     public String getCedulaProfesional() { return cedulaProfesional; }
     public void setCedulaProfesional(String cedulaProfesional) { this.cedulaProfesional = cedulaProfesional; }
+
+    public List<HorarioLaboral> getHorariosLaborales() { return horariosLaborales; }
+    public void setHorariosLaborales(List<HorarioLaboral> horariosLaborales) {
+        this.horariosLaborales = horariosLaborales;
+    }
 
     public List<String> getHorarios() { return horarios; }
     public void setHorarios(List<String> horarios) { this.horarios = horarios; }

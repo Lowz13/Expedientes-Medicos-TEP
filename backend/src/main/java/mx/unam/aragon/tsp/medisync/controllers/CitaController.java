@@ -1,6 +1,9 @@
 package mx.unam.aragon.tsp.medisync.controllers;
 
+import mx.unam.aragon.tsp.medisync.dtos.CitaRequestDTO;
+import mx.unam.aragon.tsp.medisync.dtos.DisponibilidadCitaDTO;
 import mx.unam.aragon.tsp.medisync.models.Cita;
+import org.springframework.format.annotation.DateTimeFormat;
 import mx.unam.aragon.tsp.medisync.services.CitaService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -8,6 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -24,8 +28,8 @@ public class CitaController {
     // Solo ADMIN y RECEPCIONISTA pueden registrar citas
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
-    public ResponseEntity<Cita> crearCita(@RequestBody Cita cita) {
-        Cita nuevaCita = citaService.crearCita(cita);
+    public ResponseEntity<Cita> crearCita(@RequestBody CitaRequestDTO solicitud) {
+        Cita nuevaCita = citaService.crearCita(solicitud.aCita());
         return new ResponseEntity<>(nuevaCita, HttpStatus.CREATED);
     }
 
@@ -38,6 +42,17 @@ public class CitaController {
                 ? citaService.obtenerCitasDeMedico(authentication.getName())
                 : citaService.obtenerTodasLasCitas();
         return ResponseEntity.ok(citas);
+    }
+
+    @GetMapping("/disponibilidad")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPCIONISTA')")
+    public ResponseEntity<DisponibilidadCitaDTO> consultarDisponibilidad(
+            @RequestParam String medicoId,
+            @RequestParam String pacienteId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(defaultValue = "30") int duracionMinutos) {
+        return ResponseEntity.ok(citaService.consultarDisponibilidad(
+                medicoId, pacienteId, fecha, duracionMinutos));
     }
 
     // GET: Consultar una cita por ID

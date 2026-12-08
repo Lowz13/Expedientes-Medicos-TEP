@@ -10,6 +10,7 @@ function Input({
   value,
   onChange,
   placeholder,
+  min,
   required = false,
   disabled = false,
   error,
@@ -73,6 +74,7 @@ function Input({
           value={value}
           onChange={onChange}
           placeholder={placeholder}
+          min={min}
           required={required}
           disabled={disabled}
           aria-invalid={Boolean(error)}

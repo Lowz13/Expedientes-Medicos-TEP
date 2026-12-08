@@ -1,7 +1,6 @@
 package mx.unam.aragon.tsp.medisync.services;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -14,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import mx.unam.aragon.tsp.medisync.dtos.MedicoRequestDTO;
 import mx.unam.aragon.tsp.medisync.dtos.MedicoResponseDTO;
+import mx.unam.aragon.tsp.medisync.models.HorarioLaboral;
 import mx.unam.aragon.tsp.medisync.models.Medico;
 import mx.unam.aragon.tsp.medisync.models.Rol;
 import mx.unam.aragon.tsp.medisync.models.Usuario;
@@ -43,6 +43,7 @@ public class MedicoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña inicial es obligatoria al registrar un médico");
         }
 
+        List<HorarioLaboral> horarios = leerHorarios(dto);
         String usernameLimpio = dto.getUsername().trim().toLowerCase(Locale.ROOT);
         String correoLimpio = dto.getCorreo().trim().toLowerCase(Locale.ROOT);
         String cedulaLimpia = dto.getCedulaProfesional().trim();
@@ -84,7 +85,8 @@ public class MedicoService {
         medico.setTelefono(dto.getTelefono().trim());
         medico.setEspecialidad(dto.getEspecialidad().trim());
         medico.setCedulaProfesional(cedulaLimpia);
-        medico.setHorarios(dto.getHorarios() != null ? dto.getHorarios() : new ArrayList<>());
+        medico.setHorarios(dto.getHorarios());
+        medico.setHorariosLaborales(horarios == null ? List.of() : horarios);
         medico.setActivo(true);
 
         Medico medicoGuardado = medicoRepository.save(medico);
@@ -119,62 +121,80 @@ public class MedicoService {
     }
 
     public MedicoResponseDTO actualizarMedico(String id, MedicoRequestDTO dto) {
-        Medico medico = medicoRepository.findByIdAndActivoTrue(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
+        synchronized (citaService) {
+            Medico medico = medicoRepository.findByIdAndActivoTrue(id)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Médico no encontrado"));
 
-        Usuario usuario = usuarioRepository.findById(medico.getUsuarioId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta de usuario asociada no encontrada"));
-
-        String usernameLimpio = dto.getUsername().trim().toLowerCase(Locale.ROOT);
-        String correoLimpio = dto.getCorreo().trim().toLowerCase(Locale.ROOT);
-        String cedulaLimpia = dto.getCedulaProfesional().trim();
-
-        usuarioRepository.findByUsername(usernameLimpio).ifPresent(existente -> {
-            if (!existente.getId().equals(usuario.getId())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "El nombre de usuario ya está en uso por otra cuenta");
+            List<HorarioLaboral> horarios = leerHorarios(dto);
+            if (horarios != null && !horarios.equals(medico.horariosEfectivos())) {
+                citaService.verificarCambioDeHorario(id, horarios);
             }
-        });
 
-        usuarioRepository.findByCorreo(correoLimpio).ifPresent(existente -> {
-            if (!existente.getId().equals(usuario.getId())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo electrónico ya está en uso por otro usuario");
+            Usuario usuario = usuarioRepository.findById(medico.getUsuarioId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cuenta de usuario asociada no encontrada"));
+
+            String usernameLimpio = dto.getUsername().trim().toLowerCase(Locale.ROOT);
+            String correoLimpio = dto.getCorreo().trim().toLowerCase(Locale.ROOT);
+            String cedulaLimpia = dto.getCedulaProfesional().trim();
+
+            usuarioRepository.findByUsername(usernameLimpio).ifPresent(existente -> {
+                if (!existente.getId().equals(usuario.getId())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "El nombre de usuario ya está en uso por otra cuenta");
+                }
+            });
+
+            usuarioRepository.findByCorreo(correoLimpio).ifPresent(existente -> {
+                if (!existente.getId().equals(usuario.getId())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo electrónico ya está en uso por otro usuario");
+                }
+            });
+
+            medicoRepository.findByCedulaProfesional(cedulaLimpia).ifPresent(existente -> {
+                if (!existente.getId().equals(medico.getId())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "La cédula profesional ya está registrada con otro médico");
+                }
+            });
+
+            String apellidoMat = dto.getApellidoMaterno() != null ? dto.getApellidoMaterno().trim() : "";
+
+            usuario.setUsername(usernameLimpio);
+            usuario.setNombre(dto.getNombre().trim());
+            usuario.setApellidoPaterno(dto.getApellidoPaterno().trim());
+            usuario.setApellidoMaterno(apellidoMat.isEmpty() ? null : apellidoMat);
+            if (dto.getFechaNacimiento() != null) {
+                usuario.setFechaNacimiento(dto.getFechaNacimiento());
             }
-        });
-
-        medicoRepository.findByCedulaProfesional(cedulaLimpia).ifPresent(existente -> {
-            if (!existente.getId().equals(medico.getId())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "La cédula profesional ya está registrada con otro médico");
+            usuario.setCorreo(correoLimpio);
+            usuario.setTelefono(dto.getTelefono().trim());
+            if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
+                usuario.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
             }
-        });
+            usuarioRepository.save(usuario);
 
-        String apellidoMat = dto.getApellidoMaterno() != null ? dto.getApellidoMaterno().trim() : "";
+            medico.setNombre(dto.getNombre().trim());
+            medico.setApellidoPaterno(dto.getApellidoPaterno().trim());
+            medico.setApellidoMaterno(apellidoMat.isEmpty() ? null : apellidoMat);
+            medico.setTelefono(dto.getTelefono().trim());
+            medico.setEspecialidad(dto.getEspecialidad().trim());
+            medico.setCedulaProfesional(cedulaLimpia);
+            if (horarios != null) {
+                medico.setHorariosLaborales(horarios);
+            }
+            Medico actualizado = medicoRepository.save(medico);
 
-        usuario.setUsername(usernameLimpio);
-        usuario.setNombre(dto.getNombre().trim());
-        usuario.setApellidoPaterno(dto.getApellidoPaterno().trim());
-        usuario.setApellidoMaterno(apellidoMat.isEmpty() ? null : apellidoMat);
-        if (dto.getFechaNacimiento() != null) {
-            usuario.setFechaNacimiento(dto.getFechaNacimiento());
+            return new MedicoResponseDTO(actualizado, usuario.getUsername(), usuario.getCorreo());
         }
-        usuario.setCorreo(correoLimpio);
-        usuario.setTelefono(dto.getTelefono().trim());
-        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
-            usuario.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
-        }
-        usuarioRepository.save(usuario);
+    }
 
-        medico.setNombre(dto.getNombre().trim());
-        medico.setApellidoPaterno(dto.getApellidoPaterno().trim());
-        medico.setApellidoMaterno(apellidoMat.isEmpty() ? null : apellidoMat);
-        medico.setTelefono(dto.getTelefono().trim());
-        medico.setEspecialidad(dto.getEspecialidad().trim());
-        medico.setCedulaProfesional(cedulaLimpia);
-        if (dto.getHorarios() != null) {
-            medico.setHorarios(dto.getHorarios());
+    private static List<HorarioLaboral> leerHorarios(MedicoRequestDTO dto) {
+        try {
+            if (dto.getHorariosLaborales() != null) {
+                return HorarioLaboral.ordenarYValidar(dto.getHorariosLaborales());
+            }
+            return dto.getHorarios() == null ? null : HorarioLaboral.convertir(dto.getHorarios());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
         }
-        Medico actualizado = medicoRepository.save(medico);
-
-        return new MedicoResponseDTO(actualizado, usuario.getUsername(), usuario.getCorreo());
     }
 
     public List<MedicoResponseDTO> listarTodosMedicos() {
@@ -196,47 +216,48 @@ public class MedicoService {
 
     public MedicoResponseDTO cambiarEstadoMedico(
             String id, boolean activo) {
+        synchronized (citaService) {
+            Medico medico = medicoRepository.findById(id)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Médico no encontrado"));
 
-        Medico medico = medicoRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Médico no encontrado"));
+            Usuario usuario = usuarioRepository
+                    .findById(medico.getUsuarioId())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Cuenta de usuario asociada no encontrada"));
 
-        Usuario usuario = usuarioRepository
-                .findById(medico.getUsuarioId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Cuenta de usuario asociada no encontrada"));
+            medico.setActivo(activo);
+            usuario.setActivo(activo);
 
-        medico.setActivo(activo);
-        usuario.setActivo(activo);
-
-        Medico actualizado;
-        try {
-            usuarioRepository.save(usuario);
-            actualizado = medicoRepository.save(medico);
-        } catch (DataAccessException e) {
-            // Una escritura puede haber llegado a MongoDB antes de que se interrumpiera la respuesta.
+            Medico actualizado;
             try {
-                medicoRepository.findById(id).ifPresent(perfil -> {
-                    usuario.setActivo(perfil.isActivo());
-                    usuarioRepository.save(usuario);
-                });
-            } catch (DataAccessException errorSincronizacion) {
-                e.addSuppressed(errorSincronizacion);
+                usuarioRepository.save(usuario);
+                actualizado = medicoRepository.save(medico);
+            } catch (DataAccessException e) {
+                // Una escritura puede haber llegado a MongoDB antes de que se interrumpiera la respuesta.
+                try {
+                    medicoRepository.findById(id).ifPresent(perfil -> {
+                        usuario.setActivo(perfil.isActivo());
+                        usuarioRepository.save(usuario);
+                    });
+                } catch (DataAccessException errorSincronizacion) {
+                    e.addSuppressed(errorSincronizacion);
+                }
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "No se pudo confirmar el cambio de estado del médico y su cuenta", e);
             }
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "No se pudo confirmar el cambio de estado del médico y su cuenta", e);
-        }
 
-        if (!activo) {
-            citaService.cancelarCitasFuturasDeMedico(id);
-        }
+            if (!activo) {
+                citaService.cancelarCitasFuturasDeMedico(id);
+            }
 
-        return new MedicoResponseDTO(
-                actualizado,
-                usuario.getUsername(),
-                usuario.getCorreo()
-        );
-}
+            return new MedicoResponseDTO(
+                    actualizado,
+                    usuario.getUsername(),
+                    usuario.getCorreo()
+            );
+        }
+    }
 }

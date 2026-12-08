@@ -77,6 +77,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/pacientes/**").hasAnyRole("ADMIN", "RECEPCIONISTA")
 
                 // Citas: lectura todos los roles internos; registro y cancelación ADMIN y RECEPCIONISTA
+                .requestMatchers(HttpMethod.GET, "/api/citas/disponibilidad").hasAnyRole("ADMIN", "RECEPCIONISTA")
                 .requestMatchers(HttpMethod.GET, "/api/citas/**").hasAnyRole("ADMIN", "RECEPCIONISTA", "MEDICO")
                 .requestMatchers("/api/citas/**").hasAnyRole("ADMIN", "RECEPCIONISTA")
 

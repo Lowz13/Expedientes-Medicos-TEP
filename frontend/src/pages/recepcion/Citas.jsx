@@ -9,7 +9,7 @@ import { listarMedicos, listarTodosMedicos } from '../../services/medicoService'
 import { CalendarDays, CalendarPlus, CalendarX, Search } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth'
 import useConsultaAlVolver from '../../hooks/useConsultaAlVolver'
-import { formatearFechaHora } from '../../utils/formatoFecha'
+import { formatearIntervaloCita } from '../../utils/formatoFecha'
 
 function Citas() {
   const [errorGlobal, setErrorGlobal] = useState('')
@@ -69,9 +69,16 @@ function Citas() {
       }
       return { exito: true }
     } catch (err) {
-      if (err.response?.status === 409) {
-        return { exito: false, mensaje: 'Conflicto de horario: el médico ya tiene una cita en ese horario.' }
-      } else if (err.response?.status === 401 || err.response?.status === 403) {
+      const estado = err.response?.status
+      if (estado === 409 || estado === 400) {
+        return {
+          exito: false,
+          actualizarDisponibilidad: true,
+          mensaje: err.response.data?.detail || (estado === 409
+            ? 'El médico o el paciente ya tiene una cita en ese horario. Selecciona otro horario.'
+            : 'Revisa la fecha, el horario y los participantes de la cita.'),
+        }
+      } else if (estado === 401 || estado === 403) {
         return { exito: false, mensaje: 'No tienes permiso para registrar citas.' }
       } else {
         return { exito: false, mensaje: 'Error al registrar. Revisa tu conexión.' }
@@ -94,7 +101,7 @@ function Citas() {
   }
 
   const columnas = [
-    { key: 'fechaHora', label: 'Fecha y Hora', render: (fechaHora) => formatearFechaHora(fechaHora), },
+    { key: 'fechaHora', label: 'Fecha y horario', render: (fechaHora, cita) => formatearIntervaloCita(fechaHora, cita.duracionMinutos), },
     { 
       key: 'paciente',
       label: 'Paciente',

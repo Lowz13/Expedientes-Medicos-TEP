@@ -1,10 +1,14 @@
 package mx.unam.aragon.tsp.medisync.services;
 
-import java.time.LocalDateTime;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.List;
 import java.util.Optional;
 
 import mx.unam.aragon.tsp.medisync.models.Cita;
 import mx.unam.aragon.tsp.medisync.models.EstadoCita;
+import mx.unam.aragon.tsp.medisync.models.HorarioLaboral;
 import mx.unam.aragon.tsp.medisync.models.Medico;
 import mx.unam.aragon.tsp.medisync.models.Paciente;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
@@ -51,8 +55,10 @@ class CitaServiceTest {
         Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
         configurarPacienteActivo(cita, new Paciente());
         configurarMedicoActivo(cita);
-        when(citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
-                "medico-123", cita.getFechaHora(), EstadoCita.CANCELADA)).thenReturn(true);
+        Cita existente = cita("otro-paciente", "medico-123", EstadoCita.PROGRAMADA);
+        when(citaRepository.buscarPosiblesTraslapes("medico-123", "paciente-123",
+                cita.getFechaHora().minusMinutes(Cita.DURACION_MAXIMA), cita.calcularFin()))
+                .thenReturn(List.of(existente));
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class, () -> citaService.crearCita(cita));
@@ -68,8 +74,8 @@ class CitaServiceTest {
         paciente.setCorreo("paciente@example.com");
         configurarPacienteActivo(cita, paciente);
         configurarMedicoActivo(cita);
-        when(citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
-                "medico-123", cita.getFechaHora(), EstadoCita.CANCELADA)).thenReturn(false);
+        when(citaRepository.buscarPosiblesTraslapes("medico-123", "paciente-123",
+                cita.getFechaHora().minusMinutes(Cita.DURACION_MAXIMA), cita.calcularFin())).thenReturn(List.of());
         when(citaRepository.save(cita)).thenReturn(cita);
 
         assertSame(cita, citaService.crearCita(cita));
@@ -84,8 +90,8 @@ class CitaServiceTest {
         Paciente paciente = new Paciente();
         configurarPacienteActivo(cita, paciente);
         configurarMedicoActivo(cita);
-        when(citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
-                "medico-123", cita.getFechaHora(), EstadoCita.CANCELADA)).thenReturn(false);
+        when(citaRepository.buscarPosiblesTraslapes("medico-123", "paciente-123",
+                cita.getFechaHora().minusMinutes(Cita.DURACION_MAXIMA), cita.calcularFin())).thenReturn(List.of());
         when(citaRepository.save(cita)).thenReturn(cita);
 
         assertSame(cita, citaService.crearCita(cita));
@@ -101,8 +107,8 @@ class CitaServiceTest {
         paciente.setCorreo("paciente@example.com");
         configurarPacienteActivo(cita, paciente);
         configurarMedicoActivo(cita);
-        when(citaRepository.existsByMedicoIdAndFechaHoraAndEstadoNot(
-                "medico-123", cita.getFechaHora(), EstadoCita.CANCELADA)).thenReturn(false);
+        when(citaRepository.buscarPosiblesTraslapes("medico-123", "paciente-123",
+                cita.getFechaHora().minusMinutes(Cita.DURACION_MAXIMA), cita.calcularFin())).thenReturn(List.of());
         when(citaRepository.save(cita)).thenReturn(cita);
         doThrow(new RuntimeException("SMTP no disponible"))
                 .when(correoService).enviarCorreoConfirmacion(anyString(), anyString());
@@ -258,6 +264,8 @@ class CitaServiceTest {
     private void configurarMedicoActivo(Cita cita) {
         Medico medico = medico(cita.getMedicoId());
         medico.setActivo(true);
+        medico.setHorariosLaborales(List.of(new HorarioLaboral(
+                HorarioLaboral.Dia.de(cita.getFechaHora().getDayOfWeek()), "08:00", "14:00")));
         when(medicoRepository.findByIdAndActivoTrue(cita.getMedicoId()))
                 .thenReturn(Optional.of(medico));
     }
@@ -272,7 +280,7 @@ class CitaServiceTest {
         Cita cita = new Cita();
         cita.setPacienteId(pacienteId);
         cita.setMedicoId(medicoId);
-        cita.setFechaHora(LocalDateTime.of(2026, 12, 4, 10, 0));
+        cita.setFechaHora(LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY)).atTime(10, 0));
         cita.setEstado(estado);
         return cita;
     }

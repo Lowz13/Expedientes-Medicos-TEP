@@ -35,3 +35,12 @@ export async function cancelarCita(id) {
   const response = await api.patch(`/citas/${id}/cancelar`)
   return response.data
 }
+
+export async function getDisponibilidad(parametros, { signal } = {}) {
+  const response = await api.get('/citas/disponibilidad', {
+    params: parametros,
+    signal,
+    timeout: 15000,
+  })
+  return response.data
+}
