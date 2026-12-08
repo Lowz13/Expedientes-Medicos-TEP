@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Upload, Download, FileImage, FileText, Trash2, Search, UserRound, X, CheckCircle2, } from 'lucide-react'
+import { Upload, Download, FileImage, FileText, Trash2, Search, UserRound, X, CheckCircle2, FileDown } from 'lucide-react'
 import './Historial.css'
 import { useAuth } from '../../auth/useAuth'
 import Table from '../../components/Table'
 import { listarPacientes } from '../../services/pacienteService'
-import { getConsultas } from '../../services/consultaService'
-import {subirArchivo,obtenerArchivo,eliminarArchivo} from '../../services/archivoService'
+import { getConsultas, descargarReportePdf } from '../../services/consultaService'
+import { subirArchivo, obtenerArchivo, eliminarArchivo } from '../../services/archivoService'
 import { formatearFechaHora } from '../../utils/formatoFecha'
 
 function obtenerNombreVisible(archivo) {
@@ -15,7 +15,6 @@ function obtenerNombreVisible(archivo) {
     ''
   )
 
-  // Compatibilidad con archivos subidos anteriormente.
   if (/^[0-9a-f-]{36}\.(pdf|jpg|png)$/i.test(nombre)) {
     return `Archivo_${nombre.slice(0, 8)}.${nombre.split('.').pop()}`
   }
@@ -45,6 +44,7 @@ function Historial() {
   const { sesion } = useAuth()
 
   const esMedico = sesion?.rol === 'MEDICO'
+  const esAdmin = sesion?.rol === 'ADMIN'
 
   const [pacientes, setPacientes] = useState([])
   const [pacienteId, setPacienteId] = useState(
@@ -61,6 +61,9 @@ function Historial() {
 
   const [errorArchivo, setErrorArchivo] = useState('')
   const [procesando, setProcesando] = useState(false)
+
+  // Estado para el botón de PDF
+  const [descargandoPdf, setDescargandoPdf] = useState(null)
 
   const fileInputRef = useRef(null)
   const consultaRef = useRef(null)
@@ -104,13 +107,9 @@ function Historial() {
       } catch (err) {
         if (activo) {
           if ([401, 403].includes(err.response?.status)) {
-            setError(
-              'No tienes autorización para ver el historial clínico.'
-            )
+            setError('No tienes autorización para ver el historial clínico.')
           } else {
-            setError(
-              'Error al cargar el historial. Revisa la conexión.'
-            )
+            setError('Error al cargar el historial. Revisa la conexión.')
           }
         }
       } finally {
@@ -194,7 +193,7 @@ function Historial() {
       })
 
       setMensajeExito('Archivo subido correctamente.')
-      } catch (err) {
+    } catch (err) {
       setErrorArchivo(
         err.response?.data?.message ||
         err.response?.data?.error ||
@@ -283,14 +282,51 @@ function Historial() {
       setMensajeExito('Archivo eliminado correctamente.')
     } catch (err) {
       if (err.response?.status === 403) {
-        setErrorArchivo(
-          'Solo puedes eliminar archivos de tus propias consultas.'
-        )
+        setErrorArchivo('Solo puedes eliminar archivos de tus propias consultas.')
       } else {
         setErrorArchivo('No se pudo eliminar el archivo.')
       }
     } finally {
       setProcesando(false)
+    }
+  }
+
+  const handleDescargarPdf = async (consultaId) => {
+    // 1. Evitar descargas simultáneas si alguna está en proceso
+    if (descargandoPdf !== null) return
+
+    setDescargandoPdf(consultaId)
+
+    // 2. Limpiar mensajes anteriores
+    setErrorArchivo('')
+    setMensajeExito('')
+
+    let url
+
+    try {
+      const blob = await descargarReportePdf(consultaId)
+      url = URL.createObjectURL(blob)
+
+      const enlace = document.createElement('a')
+      enlace.href = url
+      enlace.download = `MediSync_Reporte_Consulta_${consultaId}.pdf`
+      document.body.appendChild(enlace)
+      enlace.click()
+      enlace.remove()
+
+      setMensajeExito('Reporte PDF descargado correctamente.')
+    } catch (err) {
+      // 3. Usar setErrorArchivo en lugar de setError
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        setErrorArchivo('No tienes autorización para descargar este reporte.')
+      } else {
+        setErrorArchivo('Error al descargar el reporte PDF.')
+      }
+    } finally {
+      if (url) {
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
+      setDescargandoPdf(null)
     }
   }
 
@@ -404,6 +440,27 @@ function Historial() {
         </div>
       ),
     },
+    {
+      key: 'reporte',
+      label: 'Reporte',
+      render: (_, consulta) => {
+        if (!esMedico && !esAdmin) return null;
+
+        const isDownloading = descargandoPdf === consulta.id;
+        return (
+          <button
+            type="button"
+            className="archivo-subir"
+            disabled={descargandoPdf !== null} // Deshabilita si hay cualquier descarga activa
+            onClick={() => handleDescargarPdf(consulta.id)}
+            title="Descargar reporte PDF"
+          >
+            <FileDown size={16} />
+            {isDownloading ? 'Descargando...' : 'Reporte PDF'}
+          </button>
+        )
+      }
+    }
   ]
 
   return (
