@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Menu, X } from 'lucide-react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import Sidebar from '../components/Sidebar'
 import Header from '../components/Header'
 import { useAuth } from '../auth/useAuth'
@@ -20,13 +20,14 @@ const pageTitles = {
 function MainLayout() {
   const location = useLocation()
   const navigate = useNavigate()
+  const estaEnAccesoDenegado = Boolean(useMatch('/acceso-denegado'))
   const { sesion, cerrarSesion } = useAuth()
 
   const [menuAbierto, setMenuAbierto] = useState(false)
 
   const role = sesion.rol
   const userName = sesion.nombre
-  const title = pageTitles[location.pathname] || 'Página no encontrada'
+  const title = estaEnAccesoDenegado ? 'MediSync' : pageTitles[location.pathname] || 'Página no encontrada'
 
   function navegar(ruta) {
     setMenuAbierto(false)
@@ -102,7 +103,7 @@ function MainLayout() {
           role={role}
         />
 
-        <main className="medisync-layout__main">
+        <main className={`medisync-layout__main${estaEnAccesoDenegado ? ' medisync-layout__main--acceso-denegado' : ''}`}>
           <Outlet />
         </main>
       </div>

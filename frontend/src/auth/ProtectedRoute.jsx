@@ -15,7 +15,7 @@ function ProtectedRoute({ rolesPermitidos = [] }) {
     rolesPermitidos.length > 0 &&
     !rolesPermitidos.includes(sesion.rol)
   ) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/acceso-denegado" replace />
   }
 
   // 3. Mostrar la página autorizada

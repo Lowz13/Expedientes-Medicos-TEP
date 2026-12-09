@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom'
 import MainLayout from '../layouts/MainLayout'
 import Dashboard from '../pages/Dashboard'
 import NotFound from '../pages/NotFound'
+import AccesoDenegado from '../pages/AccesoDenegado'
 import Login from '../pages/Login'
 import Usuarios from '../pages/admin/Usuarios'
 import ProtectedRoute from '../auth/ProtectedRoute'
@@ -20,6 +21,7 @@ function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<MainLayout />}>
           <Route index element={<Dashboard />} />
+          <Route path="acceso-denegado" element={<AccesoDenegado />} />
 
           <Route element={<ProtectedRoute rolesPermitidos={['ADMIN', 'RECEPCIONISTA', 'MEDICO']} />}>
             <Route path="pacientes" element={<Pacientes />} />
