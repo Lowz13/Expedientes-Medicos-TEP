@@ -1,349 +1,306 @@
 # MediSync — Sistema de Gestión Clínica
 
-> **Estado:** proyecto académico en desarrollo. Esta documentación describe el alcance acordado y distingue las funciones implementadas de las pendientes. **Fecha de entrega: 1 de diciembre de 2026.**
+MediSync es una aplicación web académica para organizar la atención en una clínica. El personal autorizado administra pacientes, médicos, horarios y citas, registra consultas, consulta expedientes y genera reportes PDF. Los pacientes se registran en el sistema y reciben avisos por correo. No tienen cuentas de acceso.
 
-Repositorio: https://github.com/Lowz13/Expedientes-Medicos-TEP
+El proyecto fue organizado por un equipo de cuatro integrantes, con dos frentes de backend y dos de frontend. La [guía del equipo](docs/GUIA_EQUIPO.md) registra el reparto de responsabilidades y la fecha de entrega prevista del 1 de diciembre de 2026. La [documentación de diseño](docs/DISENO.md) recoge la identidad visual de MediSync, basada en el diseño A de Google Stitch.
 
-## 1. Propósito y alcance
+## Funcionalidades
 
-MediSync es una aplicación web para apoyar la administración de una clínica: gestionar pacientes, médicos y citas; documentar consultas e historiales clínicos; adjuntar y recuperar archivos; generar un reporte PDF; y enviar confirmaciones reales por correo. **Los pacientes no tienen cuenta de acceso.**
+| Módulo | Alcance implementado |
+|---|---|
+| Autenticación y seguridad | Inicio y cierre de sesión, JWT, rutas protegidas en React y autorización de endpoints en Spring Security. La suspensión y el restablecimiento de contraseña invalidan los JWT anteriores. Una ruta conocida pero restringida muestra **403**. Una ruta inexistente muestra **404**. |
+| Usuarios | ADMIN consulta, registra y edita cuentas, busca por ID, nombre, usuario o correo, filtra por rol y estado, restablece contraseñas y suspende o reactiva. Se impiden la autosuspensión y la suspensión del último administrador activo. Las altas de médicos se gestionan desde su propio módulo. |
+| Pacientes | Registro, consulta y actualización de datos básicos. La sección administrativa permite buscar por nombre o ID y muestra indicadores de pacientes totales, activos y suspendidos. Solo ADMIN puede suspender o reactivar. Los historiales se conservan y los valores clínicos se consultan por una ruta separada. |
+| Médicos | Registro, consulta y actualización de perfiles con especialidad, cédula y cuenta vinculada. ADMIN configura jornadas semanales con varios intervalos por día. La suspensión y reactivación sincronizan el perfil y su cuenta. |
+| Citas y agenda | Programación, disponibilidad y cancelación. Se validan el horario laboral y los traslapes de médico y paciente para citas de 15, 30, 45 o 60 minutos. El médico consulta su agenda individual. La suspensión de un médico o paciente cancela las citas futuras programadas que le corresponden. |
+| Consultas e historial | El médico registra consultas independientes o vinculadas a una cita desde Agenda, con diagnóstico, tratamiento y notas. El historial identifica al médico por su nombre completo y permite consultar expedientes de pacientes activos y suspendidos. La ficha clínica muestra alergias y antecedentes en las pantallas autorizadas. |
+| Archivos clínicos | Carga y descarga de adjuntos vinculados a consultas, con visualización del nombre original. Se admiten **PDF, JPEG y PNG** validados por encabezado binario, con un límite de **5 MiB por archivo** y **6 MiB por solicitud multipart** configurados en Spring Boot. Solo el médico autor de la consulta puede eliminar sus adjuntos. |
+| Reportes PDF | OpenPDF genera un reporte por consulta con identificación del paciente y del médico, fecha y hora, diagnóstico, tratamiento y notas médicas. El documento incorpora la identidad visual de MediSync y numeración de páginas. ADMIN y MEDICO pueden descargarlo. |
+| Correo | Confirmaciones y avisos de cancelación manual o por suspensión mediante Gmail SMTP. Cada aviso se dirige al correo registrado del paciente y tiene plantillas HTML y de texto plano. Incluye los datos de identificación de la cita, fecha, horario y duración. La cancelación usa un motivo genérico. |
 
-El equipo acordó **desarrollar únicamente las funcionalidades necesarias para cumplir los requisitos académicos y el flujo clínico definido**. No se agregarán módulos o características opcionales durante esta entrega.
+Los binarios se guardan en el directorio local `backend/uploads/` al arrancar desde `backend/`. MongoDB conserva las referencias por nombre en cada consulta. El directorio de archivos está excluido mediante `.gitignore`.
 
-### Funciones incluidas en el alcance
+### Ciclo de vida de las citas
 
-1. Inicio y cierre de sesión con permisos para **Administrador, Recepcionista y Médico**.
-2. Gestión de pacientes y médicos según permisos del rol.
-3. Gestión de citas y consulta de agenda, con validación de disponibilidad del médico.
-4. Registro de consultas y consulta de historial clínico por personal médico autorizado.
-5. Carga y recuperación autorizada de una imagen o un documento PDF asociado a un paciente o consulta.
-6. Generación y descarga de un **reporte de consulta en PDF**.
-7. **Correo electrónico real** de confirmación de cita mediante SMTP.
-8. Persistencia de datos mediante MongoDB.
-9. Aplicación ejecutable para la demostración mediante **Docker Compose local o despliegue en la nube**, según la modalidad elegida por el equipo.
-10. Pruebas de API con Postman y prueba de rendimiento con k6, con resultados documentados.
-11. Repositorio GitHub, documentación, **tres diagramas**, instrucciones de ejecución y demostración.
+- **PROGRAMADA** es el estado inicial. Antes de su inicio se muestra **Programada**, durante su intervalo **En horario de atención** y desde su finalización **Pendiente de atención**. Estos indicadores son visuales y el paso del tiempo no actualiza MongoDB.
+- **ATENDIDA** corresponde a una cita cuya consulta vinculada se guardó y cuyo cierre se completó. Solo se admite una consulta vinculada por cita. Si la consulta ya está guardada pero el cierre falla, el médico titular puede completarlo desde Agenda sin volver a capturar los datos clínicos.
+- **CANCELADA** resulta de una cancelación manual de una cita programada o de una suspensión que afecta citas futuras programadas. Reactivar al médico o paciente no recupera las citas canceladas. Repetir una cancelación no genera otro aviso.
 
-### Fuera de alcance
+Citas y Agenda priorizan el horario en curso, luego las citas futuras más próximas, las pendientes más recientes y finalmente las atendidas o canceladas más recientes. Las citas antiguas sin duración registrada se interpretan como citas de 30 minutos. Un fallo de SMTP no revierte una operación ya persistida.
 
-Portal o cuentas de pacientes; pagos, facturación e inventario; videollamadas; aplicación móvil; calendario avanzado; recordatorios programados; bandeja o centro de notificaciones interno; analítica, gráficos o reportes administrativos adicionales; módulo de auditoría independiente; integraciones externas distintas del correo requerido. Si el diseño de Stitch incluye alguna de estas opciones, se ocultará o descartará en esta entrega.
+## Roles y permisos
 
-## 2. Tecnologías
+La API aplica los permisos en Spring Security y en los controladores y servicios. Las rutas y acciones visibles en React siguen esas mismas restricciones.
 
-| Capa | Tecnología acordada | Objetivo |
-|---|---|---|
-| Frontend | React, Vite, React Router, Axios, Bootstrap/CSS | Interfaz e integración con API |
-| Backend | Java 21, Spring Boot 4.1.1, Gradle | API REST y lógica |
-| Datos | MongoDB + Spring Data MongoDB | Persistencia |
-| Seguridad | Spring Security, BCrypt y validaciones | Autenticación y autorización |
-| PDF | PDFBox u OpenPDF, a definir en implementación | Generar reporte |
-| Correo | Spring Mail + Gmail SMTP | Confirmación real |
-| Despliegue | Docker Compose o nube | Demostración |
-| Pruebas | Postman y k6 | API y rendimiento |
-| Diseño | Google Stitch, diseño A; Inter y paleta acordada | Consistencia visual |
+| Operación | ADMIN | RECEPCIONISTA | MEDICO |
+|---|---|---|---|
+| Consultar, crear y editar cuentas del personal o restablecer contraseñas | Sí | No | No |
+| Consultar médicos | Activos y suspendidos | Solo activos | Sin acceso al módulo |
+| Crear y editar perfiles médicos y jornadas | Sí | No | No |
+| Consultar datos básicos de pacientes | Activos y suspendidos | Solo activos | Activos y suspendidos por API; el módulo Pacientes lista activos |
+| Registrar y editar pacientes activos | Sí | Sí | No |
+| Capturar o actualizar alergias y antecedentes en el registro de pacientes | Sí | Sí, sin lectura de valores previos | No mediante el módulo Pacientes |
+| Leer alergias y antecedentes registrados | Sí | No | Sí |
+| Suspender o reactivar cuentas, médicos y pacientes | Sí, con protecciones administrativas | No | No |
+| Consultar citas | Todas | Todas | Solo las propias |
+| Consultar disponibilidad, programar y cancelar citas | Sí | Sí | No |
+| Registrar consultas y completar el cierre de citas | No | No | Sí, consultas propias y citas asignadas |
+| Consultar historiales, descargar adjuntos y reportes PDF | Sí | No | Sí |
+| Cargar archivos clínicos | No | No | Sí, adjuntos a una consulta del paciente |
+| Eliminar archivos clínicos | No | No | Solo de sus propias consultas |
+| Eliminar físicamente pacientes, médicos o cuentas del personal | No | No | No |
 
-No todas las dependencias indicadas están instaladas todavía. La tabla representa las **decisiones técnicas para el desarrollo**.
+El módulo administrativo de pacientes muestra datos básicos. Recepción puede capturar valores clínicos desde el formulario autorizado sin recibir los anteriores en las respuestas generales. Omitir los campos clínicos al editar datos administrativos conserva el valor guardado.
 
-## 3. Roles y permisos
+## Tecnologías
 
-| Operación | Administrador | Recepcionista | Médico |
-|---|:---:|:---:|:---:|
-| Iniciar sesión | Sí | Sí | Sí |
-| Gestionar cuentas y médicos | Sí | No | No |
-| Registrar, consultar y editar datos generales de pacientes | Sí | Sí | Consulta necesaria |
-| Agendar, consultar y cancelar citas | Sí | Sí | Consultar sus citas |
-| Consultar historial clínico | No | No | Sí |
-| Registrar consultas | No | No | Sí, propias |
-| Adjuntar y descargar documentos clínicos | No | No | Sí, autorizado |
-| Generar reporte clínico PDF | No | No | Sí |
-| Modificar consultas de otro médico | No | No | No |
+| Capa | Tecnologías |
+|---|---|
+| Backend y seguridad | Java 21, Spring Boot 4.1.1, Spring Security, Spring Data MongoDB, BCrypt y JWT con JJWT 0.12.6. Gradle Wrapper 9.7.1. |
+| Frontend | JavaScript, React 19.3.1, React Router 7.18.6, Axios 1.21.1, Lucide React 1.87.0 y CSS. Vite 8.3.7 según el archivo de bloqueo. |
+| Datos y ejecución local | MongoDB 7.0. Docker Compose inicia el contenedor de la base de datos. |
+| PDF y correo | OpenPDF 1.3.30 y Spring Mail con JavaMailSender sobre Gmail SMTP. |
+| Desarrollo y pruebas | JUnit, Mockito, Spring Security Test, ESLint, Vitest 5.1.2, Testing Library 16.3.3, jsdom, Postman y k6. |
 
-**Regla:** los permisos se validan en el backend, no solo ocultando elementos en React. Los médicos autorizados pueden consultar historiales de pacientes, pero no editar consultas creadas por otros médicos. Los roles administrativos no acceden al contenido clínico confidencial.
+## Arquitectura
 
-## 4. Arquitectura
+MediSync es una aplicación cliente-servidor. El navegador ejecuta React y consume la API REST. El backend autentica el JWT, comprueba la versión de sesión y aplica las reglas de negocio antes de acceder a los datos.
 
-Aplicación web cliente-servidor, sin microservicios.
-
-### Diagrama 1. Componentes
+### Componentes
 
 ```mermaid
 flowchart LR
-    U[Administrador / Recepcionista / Médico] --> F[Frontend React]
-    F -->|API REST JSON| B[Backend Spring Boot]
-    B --> M[(MongoDB)]
-    B --> A[Almacenamiento de archivos]
-    B --> P[Generador PDF]
-    B --> S[Gmail SMTP]
+    U["Personal de la clínica"] --> N["Navegador"]
+    N --> F["Frontend React"]
+    F -->|"API REST y JWT Bearer"| B["Spring Boot"]
+    B --> J["Spring Security: autenticación JWT y autorización"]
+    J --> M[("MongoDB")]
+    B --> A["Almacenamiento local de adjuntos"]
+    B --> P["Generación de PDF con OpenPDF"]
+    B --> S["JavaMailSender y Gmail SMTP"]
+    S --> D["Paciente destinatario"]
 ```
 
-### Diagrama 2. Casos de uso por rol
+### Casos de uso principales
 
 ```mermaid
 flowchart LR
-    A[Administrador] --> U[Gestionar cuentas y médicos]
-    A --> P[Gestionar pacientes]
-    A --> C[Gestionar citas]
-    R[Recepcionista] --> P
+    A["ADMIN"] --> U["Administrar cuentas, médicos y jornadas"]
+    A --> S["Suspender o reactivar registros"]
+    A --> P["Registrar y actualizar pacientes"]
+    R["RECEPCIONISTA"] --> P
+    A --> C["Programar y cancelar citas"]
     R --> C
-    C --> E[Confirmación de cita por correo]
-    M[Médico] --> G[Consultar su agenda]
-    M --> H[Consultar historial]
-    M --> N[Registrar consulta]
-    M --> D[Adjuntar archivo]
-    M --> PDF[Descargar reporte PDF]
+    R --> L["Consultar médicos activos"]
+    A --> H["Consultar ficha e historial, descargar archivos y PDF"]
+    M["MEDICO"] --> H
+    M --> G["Consultar agenda propia y atender citas"]
+    G --> Q["Registrar consultas y completar cierres"]
+    M --> Q
+    M --> F["Cargar adjuntos y eliminar los de sus consultas"]
+    C --> E["Notificar por correo al paciente"]
+    S --> E
 ```
 
-### Diagrama 3. Modelo lógico de datos previsto
+### Modelo de datos
 
 ```mermaid
 erDiagram
-    USUARIOS ||--o| MEDICOS : perfil
-    PACIENTES ||--o{ CITAS : tiene
-    MEDICOS ||--o{ CITAS : atiende
-    PACIENTES ||--o{ CONSULTAS : registra
-    MEDICOS ||--o{ CONSULTAS : realiza
-    CITAS |o--o| CONSULTAS : origina
-    PACIENTES ||--o{ ARCHIVOS : contiene
-    CONSULTAS |o--o{ ARCHIVOS : adjunta
+    USUARIO ||--o| MEDICO : vincula
+    MEDICO ||--o{ CITA : atiende
+    PACIENTE ||--o{ CITA : agenda
+    MEDICO ||--o{ CONSULTA : registra
+    PACIENTE ||--o{ CONSULTA : tiene
+    CITA |o--o| CONSULTA : vincula
+
+    USUARIO {
+        string id PK
+        string username
+        string correo
+        string passwordHash
+        string rol
+        boolean activo
+        string versionSesion
+    }
+    MEDICO {
+        string id PK
+        string usuarioId FK
+        string especialidad
+        string cedulaProfesional
+        array horariosLaborales
+        array horarios
+        boolean activo
+    }
+    PACIENTE {
+        string id PK
+        date fechaNacimiento
+        string correo
+        string telefono
+        string alergias
+        string antecedentes
+        boolean activo
+    }
+    CITA {
+        string id PK
+        string medicoId FK
+        string pacienteId FK
+        datetime fechaHora
+        int duracionMinutos
+        string motivo
+        string estado "PROGRAMADA, ATENDIDA o CANCELADA"
+    }
+    CONSULTA {
+        string id PK
+        string medicoId FK
+        string pacienteId FK
+        string citaId FK "Opcional"
+        datetime fechaConsulta
+        string diagnostico
+        string tratamiento
+        string notasMedicas
+        array archivos "Referencias a archivos locales"
+    }
 ```
 
-Este esquema es un **modelo lógico de referencia**: las relaciones se validarán en Spring Boot; MongoDB no establece claves foráneas relacionales. Los campos y endpoints se documentarán según se implementen realmente.
+Las entidades corresponden a las colecciones `usuarios`, `medicos`, `pacientes`, `citas` y `consultas`. Las referencias se validan en la aplicación y el índice único parcial sobre `consultas.citaId` permite varias consultas independientes. Cada entrada de `horariosLaborales` contiene `dia`, `horaInicio` y `horaFin`. El campo anterior `horarios` conserva sus cadenas y solo se interpreta cuando los intervalos son inequívocos.
 
-## 5. Estructura del repositorio
+## Estructura del repositorio
 
 ```text
 Expedientes-Medicos-TEP/
 ├── backend/
 │   ├── src/main/java/mx/unam/aragon/tsp/medisync/
-│   │   ├── MedisyncApplication.java
-│   │   ├── config/
-│   │   ├── security/
-│   │   ├── controllers/
+│   │   ├── config/            # MongoDB, índices y cuentas iniciales
+│   │   ├── security/          # JWT, CORS y reglas de acceso
+│   │   ├── controllers/       # API REST
 │   │   ├── dtos/
 │   │   ├── models/
 │   │   ├── repositories/
 │   │   └── services/
-│   ├── src/main/resources/
+│   ├── src/main/resources/application.properties
 │   ├── src/test/
+│   ├── .env.example
 │   ├── build.gradle
-│   ├── settings.gradle
-│   ├── gradle/
-│   └── gradlew
-├── frontend/                 # Preparado; inicialización React pendiente
+│   ├── gradle/wrapper/
+│   ├── gradlew
+│   └── gradlew.bat
+├── frontend/
+│   ├── src/
+│   │   ├── auth/
+│   │   ├── components/
+│   │   ├── hooks/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   ├── routes/
+│   │   ├── services/
+│   │   ├── styles/
+│   │   └── utils/             # Pruebas junto a los módulos en src/
+│   ├── package.json
+│   ├── package-lock.json
+│   └── vite.config.js
 ├── docs/
 │   ├── GUIA_EQUIPO.md
 │   ├── DISENO.md
 │   └── diseño/
 ├── postman/
 ├── k6/
-├── docker-compose.yml        # Pendiente
-├── .env.example              # Pendiente; sin secretos
+│   ├── README.md
+│   └── medisync-test.js
+├── docker-compose.yml
+├── .env.example
 └── README.md
 ```
 
-Las líneas marcadas **Pendiente** describen archivos que todavía no existen; no deben interpretarse como implementados. Los paquetes vacíos contienen `.gitkeep` y se completarán a medida que avance el trabajo.
+## Instalación y ejecución local
 
-## 6. Estado verificado al reorganizar el repositorio
+### 1. Preparar el entorno
 
-- `backend/` contiene el proyecto Spring Boot/Gradle, con Java 21 y dependencia `spring-boot-starter-data-mongodb`.
-- Se verificó `cd backend && ./gradlew clean compileJava` con resultado **BUILD SUCCESSFUL**.
-- Existen los controladores y DTO de pacientes y citas; **actualmente utilizan listas en memoria** y necesitan migración a MongoDB.
-- La configuración local incluye `spring.data.mongodb.uri=mongodb://localhost:27017/medisync_db`. **No se ha verificado aquí una conexión real a MongoDB.**
-- El frontend React y las funciones de seguridad, envío real de correo, PDF, archivos y despliegue están pendientes de implementar/integrar.
-- No afirmar que una funcionalidad está terminada hasta demostrarla mediante ejecución o prueba.
-
-## 7. Instalación y ejecución
-
-### 7.1. Requisitos
-
-- Git
-- Java JDK 21
-- Node.js y npm
-- Docker y Docker Compose
-- Cuenta Gmail con verificación en dos pasos (para enviar correos reales)
-
-### 7.2. Instalación desde cero
-
-Clonar el repositorio:
+Necesitas Git, JDK 21, Node.js **22.13 o posterior dentro de la rama 22**, o Node.js **24**, npm, Docker y Docker Compose. Postman y k6 son opcionales y se usan para las verificaciones de API y rendimiento.
 
 ```bash
 git clone https://github.com/Lowz13/Expedientes-Medicos-TEP.git
 cd Expedientes-Medicos-TEP
-```
-
-Crear los archivos de configuración a partir de las plantillas:
-
-```bash
 cp .env.example .env
 cp backend/.env.example backend/.env
 ```
 
-Editar ambos archivos `.env` y establecer valores propios.
+Edita las copias locales y sustituye los valores de ejemplo por valores propios. Spring Boot lee `backend/.env` cuando se ejecuta desde `backend/`. También admite las variables del entorno del proceso.
 
-El archivo `.env` principal configura MongoDB para Docker Compose.
+| Archivo | Variables |
+|---|---|
+| `.env` y `backend/.env` | `MONGO_INITDB_ROOT_USERNAME`, `MONGO_INITDB_ROOT_PASSWORD`, `MONGO_INITDB_DATABASE` y `MONGO_PORT`. Deben coincidir entre ambos archivos. El puerto de ejemplo es `27017`. |
+| `backend/.env` | `MONGO_HOST` vale `localhost` para el backend ejecutado en la máquina anfitriona. Usa un secreto aleatorio de al menos 32 bytes en `JWT_SECRET`. |
+| `backend/.env` | `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD`, `APP_RECEPCION_USERNAME` y `APP_RECEPCION_PASSWORD` configuran las cuentas iniciales. El arranque las crea si su nombre de usuario aún no existe. |
+| `backend/.env` | `MAIL_USERNAME` y `MAIL_PASSWORD` configuran el remitente Gmail y su contraseña de aplicación. |
 
-El archivo `backend/.env` configura las variables necesarias para Spring Boot, incluyendo MongoDB, JWT, cuentas iniciales y SMTP.
+Para enviar correos, activa la verificación en dos pasos en la cuenta emisora y genera una [contraseña de aplicación de Google](https://myaccount.google.com/apppasswords). Pon la dirección emisora en `MAIL_USERNAME` y la contraseña de aplicación en `MAIL_PASSWORD`. El backend ya usa `smtp.gmail.com:587` con autenticación y STARTTLS.
 
-**Importante:** los datos de MongoDB deben coincidir en ambos archivos.
+### 2. Iniciar MongoDB y el backend
 
-Las variables también pueden configurarse directamente en el entorno del sistema. Si ya existen y funcionan, no es necesario duplicarlas en `backend/.env`.
-
-Los archivos `.env` contienen credenciales privadas y están excluidos de Git mediante `.gitignore`.
-
-### 7.3. Iniciar MongoDB
-
-Desde la raíz del repositorio:
-
-```bash
-docker compose up -d
-```
-
-Comprobar que el contenedor esté funcionando:
+Ejecuta desde la raíz. Compose inicia únicamente **MongoDB**, con persistencia en `.mongo_data/`.
 
 ```bash
+docker compose up -d mongodb
 docker compose ps
 ```
 
-### 7.4. Iniciar el backend
-
-En otra terminal:
+En una terminal, desde la raíz:
 
 ```bash
 cd backend
 ./gradlew bootRun
 ```
 
-En Windows:
+En Windows usa `.\gradlew.bat bootRun` desde `backend/`. La API queda disponible en `http://localhost:8080/api` y Swagger UI en `http://localhost:8080/swagger-ui.html`. El arranque crea el índice de consultas vinculadas, por lo que MongoDB debe estar disponible. Si reutilizas el directorio de datos de MongoDB, las variables de inicialización de Docker no cambian las credenciales ya creadas.
 
-```powershell
-cd backend
-.\gradlew.bat bootRun
-```
+### 3. Iniciar el frontend
 
-El backend utiliza normalmente el puerto `8080`.
-
-### 7.5. Iniciar el frontend
-
-En otra terminal, desde la raíz del repositorio:
+En otra terminal, desde la raíz:
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Abrir la dirección indicada por Vite, normalmente:
+Abre **http://localhost:5173** e inicia sesión con una de las cuentas iniciales. El cliente apunta al backend en `localhost:8080` y la API admite el origen `http://localhost:5173`. Mantén libre el puerto de Vite para usar esa configuración. Para que Agenda y los avisos coincidan, configura el navegador y el backend con la hora local de la clínica. Las citas usan fechas sin desplazamiento UTC.
 
-http://localhost:5173
+## Pruebas y calidad
 
-### 7.6. Configurar Gmail SMTP
+### Backend
 
-Esta sección también sirve para integrantes que **ya tienen MediSync funcionando y únicamente necesitan habilitar el envío de correos reales**.
-
-No es necesario reinstalar MongoDB, cambiar JWT ni volver a configurar las cuentas existentes.
-
-**Paso 1. Preparar Gmail**
-
-Utilizar una cuenta Gmail con verificación en dos pasos activada.
-
-Crear una contraseña de aplicación desde:
-
-https://myaccount.google.com/apppasswords
-
-La contraseña de aplicación es distinta de la contraseña habitual de Gmail.
-
-**Paso 2. Configurar las credenciales**
-
-En `backend/.env`, agregar:
-
-```properties
-MAIL_USERNAME=correo_emisor@gmail.com
-MAIL_PASSWORD=CONTRASENA_DE_APLICACION
-```
-
-Sustituir los valores de ejemplo por los propios. No compartirlos ni subirlos a GitHub.
-
-Si no existe `backend/.env`, crearlo.
-
-**Paso 3. Verificar la configuración SMTP**
-
-En `backend/src/main/resources/application.properties` deben estar configurados los siguientes valores:
-
-```properties
-spring.mail.host=smtp.gmail.com
-spring.mail.port=587
-spring.mail.username=${MAIL_USERNAME}
-spring.mail.password=${MAIL_PASSWORD}
-spring.mail.properties.mail.smtp.auth=true
-spring.mail.properties.mail.smtp.starttls.enable=true
-spring.mail.properties.mail.smtp.starttls.required=true
-```
-
-En la versión actualizada del proyecto estos valores ya deberían estar establecidos, por lo que normalmente no será necesario modificarlos.
-
-**Paso 4. Reiniciar Spring Boot**
-
-Desde `backend/`:
+Desde `backend/`, con MongoDB disponible y las variables de entorno configuradas:
 
 ```bash
-./gradlew bootRun
+./gradlew compileJava
+./gradlew test
+./gradlew build
 ```
 
-Si el servidor ya estaba ejecutándose, detenerlo primero y volverlo a iniciar.
+JUnit, Mockito y Spring Security Test cubren, entre otros casos, autenticación, permisos, datos clínicos, jornadas, disponibilidad, suspensiones, notificaciones simuladas, concurrencia y recuperación de cierres. La suite incluye una prueba de arranque del contexto de Spring.
 
-**Paso 5. Probar el correo**
+### Frontend
 
-1. Iniciar sesión como ADMIN o RECEPCIONISTA.
-2. Verificar que exista un paciente de prueba con un correo real.
-3. Registrar una cita con un médico y horario disponibles.
-4. Revisar la bandeja de entrada o Spam del paciente.
+Desde `frontend/`, después de `npm ci`:
 
-El asunto del mensaje es:
+```bash
+npm run lint
+npm run test
+npm run build
+```
 
-**Confirmación de Cita Médica - MediSync**
+En equipos con recursos limitados, usa `npm run test -- --maxWorkers=1`. Vitest y Testing Library cubren la expiración de sesión, rutas protegidas, errores 403 y 404, estados visuales, ordenamiento de citas y navegación para registrar o recuperar una consulta.
 
-El backend intenta enviar el correo después de guardar la cita. Un fallo de SMTP no necesariamente impide que la cita quede registrada.
+### Postman y k6
 
-### 7.7. Problemas frecuentes
+- **Postman.** Importa la [colección de módulos clínicos](postman/MediSync%20-%20Backend%20B%20%28M%C3%B3dulos%20Cl%C3%ADnicos%29.postman_collection.json). Usa `baseUrl=http://localhost:8080`, solicita un token con `POST /api/auth/login` y configura **Bearer Token** según el rol que se esté probando. Usa identificadores de registros de prueba y un PDF o imagen ficticia para la carga. La colección conserva autenticación básica, valores fijos y payloads de una versión anterior. Adapta esos elementos antes de ejecutarla.
+- **k6.** El [script de rendimiento](k6/medisync-test.js) consulta citas e historial. Usa `k6 run -e BASE_URL=http://localhost:8080 k6/medisync-test.js` desde la raíz una vez adaptado el script a JWT y a un ID de paciente existente en el entorno de prueba. Sin esos ajustes, cambiar el puerto no basta. La [nota de rendimiento](k6/README.md) describe su alcance original y conserva una ruta de colección antigua.
 
-- **No inicia MongoDB:** comprobar Docker y las variables del `.env` principal.
-- **Error de autenticación de MongoDB:** comprobar que coincidan las credenciales utilizadas por Spring Boot y Docker.
-- **Spring Boot no encuentra variables:** verificar `backend/.env` y las variables del entorno.
-- **Gmail rechaza el inicio de sesión:** comprobar la contraseña de aplicación y la verificación en dos pasos.
-- **No llega el correo:** revisar Spam y los registros de Spring Boot.
-- **Error 401:** iniciar sesión y comprobar que se esté enviando un JWT válido.
-- **Error 409 al registrar una cita:** el médico ya tiene una cita activa en ese horario.
+## Seguridad, privacidad y limitaciones
 
-### 7.8. Seguridad
-
-Nunca subir al repositorio:
-
-- Archivos `.env` con credenciales.
-- Contraseñas de Gmail o contraseñas de aplicación.
-- Claves secretas JWT reales.
-- Datos personales o documentos médicos reales.
-
-Los archivos `.env.example` son únicamente plantillas y deben contener valores ficticios.
-
-## 8. API y pruebas
-
-Los únicos endpoints básicos identificados en el código de partida son `GET/POST /api/pacientes` y `GET/POST /api/citas`, actualmente **sin persistencia**. Los endpoints para autenticación, médicos, historiales, consultas, archivos y PDF se acordarán entre frontend y backend y se registrarán en la colección Postman. No presentar rutas futuras como funcionales.
-
-- **Postman:** casos positivos, errores de validación, permisos, persistencia, archivos y PDF; guardar colección sin credenciales.
-- **k6:** ejecutar una prueba de carga controlada sobre endpoints desarrollados, con datos ficticios; conservar script, resultados y condiciones de la prueba. Evitar el envío masivo de correos reales.
-- **Demostración:** login por rol; paciente y médico; cita y correo recibido; consulta e historial; archivo; reporte PDF; persistencia y evidencias Postman/k6.
-
-## 9. Seguridad básica y datos de prueba
-
-Usar datos ficticios, contraseñas almacenadas con hash BCrypt, permisos validados en backend, archivos protegidos y variables de entorno para secretos. **Nunca subir `.env`, contraseñas de aplicación de Gmail, credenciales, documentos médicos reales o datos sensibles**. El correo de confirmación no debe incluir diagnósticos.
-
-## 10. Documentación y colaboración
-
-- [Guía del equipo](docs/GUIA_EQUIPO.md): responsables, reparto de tareas, Git, Conventional Commits y flujo de PR hasta el merge.
-- [Reglas de diseño](docs/DISENO.md): identidad visual acordada en Google Stitch, pantallas por rol y criterios de implementación.
-- `docs/diseño/`: exportaciones o capturas autorizadas de Stitch, cuando el equipo las incorpore.
-- Cada cambio funcional se desarrolla en una rama y se integra a `main` mediante Pull Request revisado.
-
-## 11. Entregables académicos
-
-Aplicación demostrable, al menos un reporte PDF, carga y recuperación de archivo, correo real, GitHub con historial de colaboración, pruebas Postman y k6, documentación con tres diagramas y guía de ejecución, y presentación de demostración. El despliegue será local con Docker o en nube conforme al criterio docente; **no es necesario desarrollar ambos métodos**.
+- Las contraseñas se almacenan con hash BCrypt. El filtro JWT comprueba la firma, el vencimiento y el estado y la versión de sesión de la cuenta. El cierre de sesión en el navegador descarta el token local.
+- Utiliza datos ficticios en demostraciones y pruebas. Mantén fuera del repositorio los archivos `.env`, contraseñas, tokens y expedientes. `.gitignore` excluye las configuraciones locales, los datos de MongoDB y `backend/uploads/`.
+- Los perfiles, cuentas y expedientes se conservan mediante suspensión. El acceso clínico se concede según el rol y los adjuntos se sirven mediante la API autorizada.
+- MongoDB local funciona como instancia standalone. El registro de la consulta y el cierre de la cita se escriben por separado. El médico correspondiente puede completar un cierre pendiente de forma idempotente. La coordinación de altas, cancelaciones y suspensiones opera dentro de una instancia del backend.
+- Los adjuntos se guardan en disco local. La entrega de correos depende de SMTP y no cuenta con una cola persistente de reintentos. La prevención de avisos duplicados se basa en notificar solo tras una transición persistida de la cita.
+- MediSync es un proyecto académico para ejecución y evaluación local. Su alcance excluye un portal para pacientes, facturación, inventario y recordatorios programados. No se declara un despliegue de producción ni certificación sanitaria.
