@@ -1,0 +1,31 @@
+# Foundathyon Deploy: https://medisync-yo-u12x.foundathyon.dev
+# Needs the repository secret FOUNDATHYON_REGISTRY_TOKEN (Settings > Secrets and variables > Actions)
+# with the fdr_... token of the service. Configuring the service from the panel installs both.
+name: "Foundathyon Deploy (medisync-yo-u12x)"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/deploy-config"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "foundathyon-deploy-medisync-yo-u12x"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: fundathyon/deploy-action@v1
+        with:
+          organization: "yo-u12x"
+          service: "expedientes-medicos-tep"
+          token: ${{ secrets.FOUNDATHYON_REGISTRY_TOKEN }}
+          registry: "registry.foundathyon.dev"
+          url: "https://medisync-yo-u12x.foundathyon.dev"
+          context: "backend"
+          dockerfile: "backend/Dockerfile"
