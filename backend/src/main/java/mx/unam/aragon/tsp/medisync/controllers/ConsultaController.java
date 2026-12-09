@@ -42,6 +42,13 @@ public class ConsultaController {
         return new ResponseEntity<>(nuevaConsulta, HttpStatus.CREATED);
     }
 
+    @PatchMapping("/cita/{citaId}/cierre")
+    @PreAuthorize("hasRole('MEDICO')")
+    public ResponseEntity<Void> recuperarCierre(@PathVariable String citaId, Authentication authentication) {
+        consultaService.recuperarCierre(citaId, authentication.getName());
+        return ResponseEntity.noContent().build();
+    }
+
     // GET: Consultar el historial clínico de un paciente específico por su ID
     // Únicamente el MEDICO y ADMIN puede consultar el historial clínico
     @GetMapping("/paciente/{pacienteId}")

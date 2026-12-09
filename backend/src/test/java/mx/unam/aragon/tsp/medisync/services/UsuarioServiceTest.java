@@ -42,7 +42,7 @@ class UsuarioServiceTest {
     @Mock private UsuarioRepository usuarios;
     @Mock private MedicoRepository medicos;
     @Mock private MedicoService medicoService;
-    @Spy private CitaService citaService = new CitaService(null, null, null, null, null);
+    @Spy private CitaService citaService = new CitaService(null, null, null, null, null, null);
     @Mock private PasswordEncoder passwordEncoder;
     @InjectMocks private UsuarioService servicio;
 

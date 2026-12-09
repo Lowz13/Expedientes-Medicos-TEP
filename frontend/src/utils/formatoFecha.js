@@ -48,12 +48,14 @@ export function fechaLocal() {
 }
 
 export function formatearIntervaloCita(fechaHora, duracionMinutos = 30) {
-  const [fecha, hora] = fechaHora?.split('T') ?? []
+  const [fecha, hora] = typeof fechaHora === 'string' ? fechaHora.split('T') : []
   if (!fecha || !hora) return 'Fecha no disponible'
 
   const [horas, minutos] = hora.split(':').map(Number)
   const fechaUTC = new Date(`${fecha}T00:00:00Z`)
-  if (Number.isNaN(fechaUTC.getTime()) || !Number.isInteger(horas) || !Number.isInteger(minutos)) {
+  if (Number.isNaN(fechaUTC.getTime()) || fechaUTC.toISOString().slice(0, 10) !== fecha
+      || !Number.isInteger(horas) || horas < 0 || horas > 23
+      || !Number.isInteger(minutos) || minutos < 0 || minutos > 59) {
     return 'Fecha no disponible'
   }
 

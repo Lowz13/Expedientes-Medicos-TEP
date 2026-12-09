@@ -26,6 +26,11 @@ export async function getCitas({ signal } = {}) {
   return response.data
 }
 
+export async function obtenerCita(id, { signal } = {}) {
+  const response = await api.get(`/citas/${encodeURIComponent(id)}`, { signal, timeout: 15000 })
+  return response.data
+}
+
 export async function crearCita(citaData) {
   const response = await api.post('/citas', citaData)
   return response.data

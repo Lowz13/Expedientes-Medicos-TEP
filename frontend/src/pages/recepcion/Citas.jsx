@@ -1,4 +1,7 @@
 import { useState, useCallback } from 'react'
+import EstadoVisibleCita from '../../components/EstadoVisibleCita'
+import useHoraCitas from '../../hooks/useHoraCitas'
+import { ordenarCitas } from '../../utils/estadoCita'
 import Table from '../../components/Table'
 import CitaForm from '../../components/CitaForm'
 import Input from '../../components/Input'
@@ -42,12 +45,14 @@ function Citas() {
   const { datos, cargando, error, recargar, obtenerSignalDeVista } = useConsultaAlVolver(consultar)
   const { citas = [], pacientes = [], medicos = [] } = datos ?? {}
 
+  const ahora = useHoraCitas(citas)
+
   function nombreMedicoDeSesion(cita) {
     return esMedico && cita.medicoId === sesion.medicoId ? sesion.nombre : ''
   }
 
   const citasFiltradas = citas.filter((cita) => {
-    const cumpleFecha = !fecha || cita.fechaHora.startsWith(fecha)
+    const cumpleFecha = !fecha || (typeof cita.fechaHora === 'string' && cita.fechaHora.startsWith(fecha))
     const medicoEncontrado = medicos.find(m => m.id === cita.medicoId)
     const nombreMedico = medicoEncontrado
       ? [medicoEncontrado.nombre, medicoEncontrado.apellidoPaterno, medicoEncontrado.apellidoMaterno]
@@ -95,8 +100,11 @@ function Citas() {
         setErrorGlobal('')
         void recargar(true)
       }
-    } catch {
-      if (signal && !signal.aborted) setErrorGlobal('Error al cancelar la cita.')
+    } catch (err) {
+      if (signal && !signal.aborted) {
+        setErrorGlobal(err.response?.data?.detail || 'Error al cancelar la cita.')
+        if (err.response?.status === 409) void recargar(true)
+      }
     }
   }
 
@@ -126,7 +134,7 @@ function Citas() {
           : nombreMedicoDeSesion(cita) || `ID: ${cita.medicoId}`
       }
     },
-    { key: 'estado', label: 'Estado', render: (estado) => estado.charAt(0) + estado.slice(1).toLowerCase() },
+    { key: 'estado', label: 'Estado', render: (_, cita) => <EstadoVisibleCita cita={cita} ahora={ahora} /> },
     {
       key: 'acciones',
       label: 'Acciones',
@@ -179,7 +187,7 @@ function Citas() {
         />
       )}
       
-      {cargando && !datos ? <p>Cargando...</p> : <Table columns={columnas} data={citasFiltradas} emptyMessage="No hay citas" />}
+      {cargando && !datos ? <p>Cargando...</p> : <Table columns={columnas} data={ordenarCitas(citasFiltradas, ahora)} emptyMessage="No hay citas" />}
     </>
   )
 }

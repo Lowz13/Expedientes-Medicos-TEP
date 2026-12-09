@@ -1,7 +1,11 @@
+import { Link } from 'react-router-dom'
+import EstadoVisibleCita from '../../components/EstadoVisibleCita'
+import useHoraCitas from '../../hooks/useHoraCitas'
+import { ordenarCitas, puedeAtenderCita } from '../../utils/estadoCita'
 import Table from '../../components/Table'
 import { getCitas } from '../../services/citaService'
 import { listarTodosPacientes } from '../../services/pacienteService'
-import { CalendarCheck } from 'lucide-react'
+import { CalendarCheck, ClipboardList, FilePlus2 } from 'lucide-react'
 import useConsultaAlVolver from '../../hooks/useConsultaAlVolver'
 import { formatearIntervaloCita } from '../../utils/formatoFecha'
 
@@ -16,6 +20,7 @@ async function consultarAgenda(signal) {
 function Agenda() {
   const { datos, cargando, error } = useConsultaAlVolver(consultarAgenda)
   const { citas = [], pacientes = [] } = datos ?? {}
+  const ahora = useHoraCitas(citas)
   const sinPermiso = [401, 403].includes(error?.response?.status)
 
   const columnas = [
@@ -41,7 +46,30 @@ function Agenda() {
     { 
       key: 'estado', 
       label: 'Estado',
-      render: (estado) => estado.charAt(0) + estado.slice(1).toLowerCase()
+      render: (_, cita) => <EstadoVisibleCita cita={cita} ahora={ahora} />,
+    },
+    {
+      key: 'acciones',
+      label: 'Acciones',
+      render: (_, cita) => {
+        if (puedeAtenderCita(cita, ahora)) {
+          return (
+            <Link className="medisync-button medisync-button--secondary"
+              to={`/consultas?citaId=${encodeURIComponent(cita.id)}`}>
+              <FilePlus2 size={18} aria-hidden="true" /> Atender cita
+            </Link>
+          )
+        }
+        if (cita.estado === 'ATENDIDA') {
+          return (
+            <Link className="medisync-button medisync-button--secondary" to="/historial"
+              state={{ pacienteId: cita.pacienteId, citaId: cita.id }}>
+              <ClipboardList size={18} aria-hidden="true" /> Ver consulta vinculada
+            </Link>
+          )
+        }
+        return null
+      },
     },
   ]
 
@@ -62,13 +90,13 @@ function Agenda() {
       ) : (
         <Table
           columns={columnas}
-          data={citas}
-          emptyMessage="No tienes citas programadas"
+          data={ordenarCitas(citas, ahora)}
+          emptyMessage="No tienes citas registradas"
         />
       )}
 
       <p style={{ marginTop: '1rem', color: 'var(--color-muted)', fontStyle: 'italic' }}>
-        Esta vista es de solo lectura. Para modificar tu agenda, contacta a recepción.
+        Puedes registrar una consulta a partir de la hora de inicio de la cita. Para cambiar o cancelar citas, contacta a recepción.
       </p>
     </>
   )

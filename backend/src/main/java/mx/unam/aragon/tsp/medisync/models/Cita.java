@@ -1,6 +1,7 @@
 package mx.unam.aragon.tsp.medisync.models;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.CompoundIndexes;
@@ -27,6 +28,12 @@ public class Cita {
     
     // Variable agregada aquí arriba, con las demás
     private EstadoCita estado = EstadoCita.PROGRAMADA; // Estado de la cita: PROGRAMADA, CANCELADA, ATENDIDA
+
+    @Transient
+    private boolean cierrePendiente;
+
+    public boolean isCierrePendiente() { return cierrePendiente; }
+    public void setCierrePendiente(boolean cierrePendiente) { this.cierrePendiente = cierrePendiente; }
 
     // Constructores
     public Cita() {}

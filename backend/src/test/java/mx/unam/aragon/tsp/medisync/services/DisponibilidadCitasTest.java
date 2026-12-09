@@ -19,6 +19,7 @@ import mx.unam.aragon.tsp.medisync.models.HorarioLaboral;
 import mx.unam.aragon.tsp.medisync.models.Medico;
 import mx.unam.aragon.tsp.medisync.models.Paciente;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
+import mx.unam.aragon.tsp.medisync.repositories.ConsultaRepository;
 import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
 import mx.unam.aragon.tsp.medisync.repositories.PacienteRepository;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,7 @@ class DisponibilidadCitasTest {
 
     private final LocalDate lunes = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
 
+    @Mock private ConsultaRepository consultaRepository;
     @Mock private MongoTemplate mongoTemplate;
     @Mock private CitaRepository citaRepository;
     @Mock private CorreoService correoService;
@@ -166,6 +168,7 @@ class DisponibilidadCitasTest {
         anterior.setId("anterior");
         List<Cita> citas = new ArrayList<>(List.of(anterior));
         simularCitas(citas);
+        when(citaRepository.findById("anterior")).thenReturn(Optional.of(anterior));
         when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class)))
                 .thenReturn(anterior);
         when(citaRepository.save(any(Cita.class))).thenAnswer(invocacion -> invocacion.getArgument(0));

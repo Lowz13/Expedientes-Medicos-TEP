@@ -13,9 +13,9 @@ export async function listarPacientes(busqueda = '', { signal } = {}) {
 }
 
 // Consultar un paciente por su ID.
-export async function obtenerPacientePorId(id) {
+export async function obtenerPacientePorId(id, { signal } = {}) {
   const respuesta = await apiClient.get(
-    `${RUTA_PACIENTES}/${encodeURIComponent(id)}`
+    `${RUTA_PACIENTES}/${encodeURIComponent(id)}`, { signal }
   )
 
   return respuesta.data

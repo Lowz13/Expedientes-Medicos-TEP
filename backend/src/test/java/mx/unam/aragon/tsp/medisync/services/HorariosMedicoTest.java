@@ -141,7 +141,7 @@ class HorariosMedicoTest {
     }
 
     private MedicoService servicio() {
-        CitaService citas = new CitaService(citaRepository, null, medicoRepository, null, null);
+        CitaService citas = new CitaService(citaRepository, null, medicoRepository, null, null, null);
         return new MedicoService(medicoRepository, usuarioRepository, passwordEncoder, citas);
     }
 
