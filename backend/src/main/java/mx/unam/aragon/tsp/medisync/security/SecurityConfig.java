@@ -98,7 +98,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/archivos/**").hasAnyRole("ADMIN", "MEDICO")
                 .requestMatchers("/api/archivos/**").hasRole("MEDICO")
 
-                .anyRequest().authenticated()
+                // Cualquier otra ruta de la API requiere sesión
+                .requestMatchers("/api/**").authenticated()
+
+                // Lo demás es la página de React (HTML, JS, CSS e imágenes): pública
+                .anyRequest().permitAll()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
