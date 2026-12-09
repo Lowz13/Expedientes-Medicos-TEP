@@ -24,3 +24,6 @@ export async function descargarReportePdf(consultaId) {
 
   return response.data
 }
+export async function recuperarCierreConsulta(citaId) {
+  await apiClient.patch(`/consultas/cita/${encodeURIComponent(citaId)}/cierre`)
+}

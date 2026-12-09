@@ -1,0 +1,34 @@
+.estado-cita {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-control);
+  background: #e7f3ff;
+  color: #15518a;
+  font-weight: 600;
+}
+
+.estado-cita svg {
+  flex-shrink: 0;
+}
+
+.estado-cita--en-horario {
+  color: white;
+  background: var(--color-primary);
+}
+
+.estado-cita--pendiente {
+  color: #85470d;
+  background: #fff3d6;
+}
+
+.estado-cita--atendida {
+  color: #17613d;
+  background: #dcf7e9;
+}
+
+.estado-cita--cancelada {
+  color: #9b2929;
+  background: #fce6e6;
+}

@@ -12,6 +12,7 @@ import mx.unam.aragon.tsp.medisync.models.HorarioLaboral;
 import mx.unam.aragon.tsp.medisync.models.Medico;
 import mx.unam.aragon.tsp.medisync.models.Paciente;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
+import mx.unam.aragon.tsp.medisync.repositories.ConsultaRepository;
 import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
 import mx.unam.aragon.tsp.medisync.repositories.PacienteRepository;
 import org.bson.Document;
@@ -45,6 +46,9 @@ class CitaServiceTest {
 
     @Mock
     private CitaRepository citaRepository;
+
+    @Mock
+    private ConsultaRepository consultaRepository;
 
     @Mock
     private MongoTemplate mongoTemplate;
@@ -183,8 +187,7 @@ class CitaServiceTest {
                 .thenAnswer(invocacion -> {
                     Query filtro = invocacion.getArgument(0);
                     UpdateDefinition cambio = invocacion.getArgument(1);
-                    assertEquals(new Document("id", "cita-123").append("estado",
-                            new Document("$ne", EstadoCita.CANCELADA)), filtro.getQueryObject());
+                    assertEquals(new Document("id", "cita-123").append("estado", EstadoCita.PROGRAMADA), filtro.getQueryObject());
                     assertEquals(new Document("$set", new Document("estado", EstadoCita.CANCELADA)),
                             cambio.getUpdateObject());
                     return cita.getEstado() == EstadoCita.CANCELADA ? null : cita;
@@ -207,6 +210,7 @@ class CitaServiceTest {
         Paciente paciente = pacienteConCorreo(cita, "paciente@example.com");
         Medico medico = medico(cita.getMedicoId());
         when(medicoRepository.findById(medico.getId())).thenReturn(Optional.of(medico));
+        when(citaRepository.findById(cita.getId())).thenReturn(Optional.of(cita));
         when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class))).thenReturn(cita);
         doThrow(new IllegalStateException("SMTP no disponible"))
                 .when(correoService).enviarCorreoCancelacion(paciente, medico, cita);
@@ -217,11 +221,28 @@ class CitaServiceTest {
     }
 
     @Test
-    void cancelarCitaAtendidaNoGeneraUnaNotificacion() {
+    void noPuedeCancelarUnaCitaAtendidaNiGenerarCorreo() {
         Cita cita = cita("paciente-123", "medico-123", EstadoCita.ATENDIDA);
-        when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class))).thenReturn(cita);
-        citaService.cancelarCita("cita-123");
-        verifyNoInteractions(correoService, pacienteRepository, medicoRepository);
+        when(citaRepository.findById(cita.getId())).thenReturn(Optional.of(cita));
+
+        var error = assertThrows(ResponseStatusException.class, () -> citaService.cancelarCita(cita.getId()));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(EstadoCita.ATENDIDA, cita.getEstado());
+        verifyNoInteractions(mongoTemplate, correoService, pacienteRepository, medicoRepository);
+    }
+
+    @Test
+    void noCancelaUnaCitaConConsultaVinculadaPendienteDeCierre() {
+        Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
+        when(citaRepository.findById(cita.getId())).thenReturn(Optional.of(cita));
+        when(consultaRepository.existsByCitaId(cita.getId())).thenReturn(true);
+
+        var error = assertThrows(ResponseStatusException.class, () -> citaService.cancelarCita(cita.getId()));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(EstadoCita.PROGRAMADA, cita.getEstado());
+        verifyNoInteractions(mongoTemplate, correoService);
     }
 
     @Test

@@ -4,15 +4,20 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Locale;
 
+import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.index.Index;
+import org.springframework.data.mongodb.core.index.PartialIndexFilter;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import mx.unam.aragon.tsp.medisync.models.Consulta;
 import mx.unam.aragon.tsp.medisync.models.Rol;
 import mx.unam.aragon.tsp.medisync.models.Usuario;
 import mx.unam.aragon.tsp.medisync.repositories.UsuarioRepository;
@@ -40,6 +45,13 @@ public class MongoConfig {
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder) {
         return args -> {
+            // La unicidad es necesaria incluso si la creación automática de índices está deshabilitada.
+            mongoTemplate.indexOps(Consulta.class).createIndex(new Index()
+                    .on("citaId", Sort.Direction.ASC)
+                    .named("consulta_por_cita")
+                    .unique()
+                    .partial(PartialIndexFilter.of(new Document("citaId", new Document("$type", "string")))));
+
             try {
                 String dbName = mongoTemplate.getDb().getName();
                 log.info("====================================================");

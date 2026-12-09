@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Input from './Input'
 import Button from './Button'
 import { SaveCheck, X } from 'lucide-react'
@@ -9,11 +9,18 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
   const [observaciones, setObservaciones] = useState('')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const enviando = useRef(false)
+  const montado = useRef(false)
+
+  useEffect(() => {
+    montado.current = true
+    return () => { montado.current = false }
+  }, [])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     
-    if (guardando) return
+    if (enviando.current) return
 
     if (!pacienteId) {
       setError('Debes seleccionar un paciente primero.')
@@ -25,28 +32,23 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
       return
     }
 
+    enviando.current = true
     setGuardando(true)
     setError('')
 
     try {
-      const exito = await onGuardar({ 
+      const mensaje = await onGuardar({
         pacienteId,
         diagnostico: diagnostico.trim(),
         tratamiento: tratamiento.trim(),
-        notasMedicas: observaciones.trim() // Punto 3: Mapeo exacto
+        notasMedicas: observaciones.trim(),
       })
-      
-      if (!exito) {
-        setError('No se pudo guardar la consulta. Intenta de nuevo.')
-      } else {
-        setDiagnostico('')
-        setTratamiento('')
-        setObservaciones('')
-      }
+      if (montado.current && mensaje) setError(mensaje)
     } catch {
-      setError('Ocurrió un error al guardar la consulta.')
+      if (montado.current) setError('Ocurrió un error al guardar la consulta.')
     } finally {
-      setGuardando(false)
+      enviando.current = false
+      if (montado.current) setGuardando(false)
     }
   }
 
@@ -62,7 +64,7 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
     <div style={{ border: '1px solid var(--color-border)', padding: '1.5rem', borderRadius: '8px', backgroundColor: 'var(--color-surface)', maxWidth: '600px' }}>
       <h3>Registrar Nueva Consulta</h3>
       
-      {error && <p style={{ color: 'var(--color-error)', fontWeight: 'bold' }}>{error}</p>}
+      {error && <p role="alert" style={{ color: 'var(--color-error)', fontWeight: 'bold' }}>{error}</p>}
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         
@@ -70,6 +72,7 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
           id="diagnostico"
           label="Diagnóstico *"
           type="text" 
+          disabled={guardando}
           value={diagnostico} 
           onChange={(e) => setDiagnostico(e.target.value)} 
           placeholder="Ej. Faringitis aguda"
@@ -79,6 +82,7 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
           id="tratamiento"
           label="Tratamiento *"
           type="text" 
+          disabled={guardando}
           value={tratamiento} 
           onChange={(e) => setTratamiento(e.target.value)} 
           placeholder="Ej. Antibióticos por 7 días"
@@ -90,6 +94,7 @@ function ConsultaForm({ pacienteId, onGuardar, onCancelar }) {
           </label>
           <textarea
             id="observaciones"
+            disabled={guardando}
             value={observaciones}
             onChange={(e) => setObservaciones(e.target.value)}
             rows="3"

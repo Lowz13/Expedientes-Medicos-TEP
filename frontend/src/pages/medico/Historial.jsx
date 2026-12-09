@@ -53,6 +53,7 @@ function Historial() {
     location.state?.pacienteId || ''
   )
 
+  const [citaVinculada, setCitaVinculada] = useState(location.state?.citaId || '')
   const [resultado, setResultado] = useState(null)
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
@@ -135,6 +136,7 @@ function Historial() {
     setMensajeExito('')
     consultaRef.current = null
     setPacienteId(id)
+    setCitaVinculada('')
     setBusquedaPaciente('')
   }
 
@@ -634,11 +636,18 @@ function Historial() {
         resultado?.pacienteId !== pacienteId ? (
         <p>Cargando historial...</p>
       ) : (
-        <Table
-          columns={columnas}
-          data={resultado.data}
-          emptyMessage="Este paciente no tiene consultas registradas."
-        />
+        <>
+          {citaVinculada && (
+            <button type="button" className="medisync-button medisync-button--secondary"
+              onClick={() => setCitaVinculada('')}>Ver historial completo</button>
+          )}
+          <Table
+            columns={columnas}
+            data={citaVinculada ? resultado.data.filter((consulta) => consulta.citaId === citaVinculada) : resultado.data}
+            emptyMessage={citaVinculada ? 'No se encontró la consulta vinculada a esta cita.'
+              : 'Este paciente no tiene consultas registradas.'}
+          />
+        </>
       )}
     </>
   )

@@ -7,6 +7,7 @@ import mx.unam.aragon.tsp.medisync.models.HorarioLaboral;
 import mx.unam.aragon.tsp.medisync.models.Medico;
 import mx.unam.aragon.tsp.medisync.models.Paciente;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
+import mx.unam.aragon.tsp.medisync.repositories.ConsultaRepository;
 import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
 import mx.unam.aragon.tsp.medisync.repositories.PacienteRepository;
 import org.slf4j.Logger;
@@ -35,6 +36,7 @@ public class CitaService {
     private static final Logger log = LoggerFactory.getLogger(CitaService.class);
 
     private final CitaRepository citaRepository;
+    private final ConsultaRepository consultaRepository;
     private final MongoTemplate mongoTemplate;
     private final CorreoService correoService;
     private final MedicoRepository medicoRepository;
@@ -42,8 +44,9 @@ public class CitaService {
 
     public CitaService(CitaRepository citaRepository, CorreoService correoService,
                        MedicoRepository medicoRepository, PacienteRepository pacienteRepository,
-                       MongoTemplate mongoTemplate) {
+                       MongoTemplate mongoTemplate, ConsultaRepository consultaRepository) {
         this.citaRepository = citaRepository;
+        this.consultaRepository = consultaRepository;
         this.mongoTemplate = mongoTemplate;
         this.correoService = correoService;
         this.medicoRepository = medicoRepository;
@@ -194,6 +197,8 @@ public class CitaService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes acceso a esta cita");
         }
 
+        cita.filter(item -> item.getEstado() == EstadoCita.PROGRAMADA).ifPresent(item ->
+                item.setCierrePendiente(consultaRepository.existsByCitaId(item.getId())));
         return cita;
     }
 
@@ -248,18 +253,47 @@ public class CitaService {
 
     public Cita cancelarCita(String id) {
         return conNotificacionesDeCancelacion(canceladas -> {
-            Cita anterior = marcarCancelada(Query.query(Criteria.where("id").is(id)
-                    .and("estado").ne(EstadoCita.CANCELADA)));
-            if (anterior == null) {
-                return citaRepository.findById(id)
-                        .orElseThrow(() -> new ResponseStatusException(
-                                HttpStatus.NOT_FOUND, "Cita no encontrada con el ID: " + id));
+            Cita actual = buscarCita(id);
+            if (actual.getEstado() == EstadoCita.CANCELADA) return actual;
+            if (actual.getEstado() != EstadoCita.PROGRAMADA) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo las citas programadas pueden cancelarse");
+            }
+            if (consultaRepository.existsByCitaId(id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "La cita tiene una consulta registrada y no puede cancelarse");
             }
 
-            if (anterior.getEstado() == EstadoCita.PROGRAMADA) canceladas.add(anterior);
+            Cita anterior = marcarCancelada(Query.query(Criteria.where("id").is(id)
+                    .and("estado").is(EstadoCita.PROGRAMADA)));
+            if (anterior == null) {
+                Cita vigente = buscarCita(id);
+                if (vigente.getEstado() == EstadoCita.CANCELADA) return vigente;
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "La cita cambió de estado y no pudo cancelarse");
+            }
+
             anterior.setEstado(EstadoCita.CANCELADA);
+            canceladas.add(anterior);
             return anterior;
         });
+    }
+
+    private Cita buscarCita(String id) {
+        return obtenerCitaPorId(id).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Cita no encontrada"));
+    }
+
+    void marcarAtendida(Cita cita) {
+        Query filtro = Query.query(Criteria.where("id").is(cita.getId())
+                .and("estado").is(EstadoCita.PROGRAMADA)
+                .and("medicoId").is(cita.getMedicoId())
+                .and("pacienteId").is(cita.getPacienteId()));
+        var resultado = mongoTemplate.updateFirst(filtro, Update.update("estado", EstadoCita.ATENDIDA), Cita.class);
+        if (!resultado.wasAcknowledged()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "La consulta está guardada. Puedes recuperar el cierre desde Agenda");
+        }
+        if (resultado.getMatchedCount() == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La consulta está guardada, pero la cita cambió de estado");
+        }
     }
 
     private Cita marcarCancelada(Query cambio) {
