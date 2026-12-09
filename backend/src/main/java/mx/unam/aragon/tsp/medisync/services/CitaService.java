@@ -9,6 +9,8 @@ import mx.unam.aragon.tsp.medisync.models.Paciente;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
 import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
 import mx.unam.aragon.tsp.medisync.repositories.PacienteRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -25,9 +27,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 @Service
 public class CitaService {
+
+    private static final Logger log = LoggerFactory.getLogger(CitaService.class);
 
     private final CitaRepository citaRepository;
     private final MongoTemplate mongoTemplate;
@@ -49,22 +54,7 @@ public class CitaService {
     public Cita crearCita(Cita cita) {
         Cita nuevaCita = guardarCitaDisponible(cita);
 
-        try {
-            Optional<Paciente> paciente = pacienteRepository.findByIdAndActivoTrue(nuevaCita.getPacienteId());
-            if (paciente.isEmpty()) {
-                System.err.println("Advertencia: No se envió la confirmación porque no se encontró un paciente activo.");
-            } else {
-                String correo = paciente.get().getCorreo();
-                if (correo == null || correo.isBlank()) {
-                    System.err.println("Advertencia: No se envió la confirmación porque el paciente no tiene correo.");
-                } else {
-                    correoService.enviarCorreoConfirmacion(correo.trim(), nuevaCita.getFechaHora().toString());
-                }
-            }
-        } catch (RuntimeException e) {
-            System.err.println("Advertencia: No se pudo enviar el correo de confirmación: " + e.getMessage());
-        }
-
+        notificar(nuevaCita, false);
         return nuevaCita;
     }
 
@@ -214,20 +204,41 @@ public class CitaService {
                         "El usuario MEDICO no tiene un perfil de médico asociado"));
     }
 
-    public void cancelarCitasFuturasDeMedico(String medicoId) {
-        cancelarCitasFuturas(Criteria.where("medicoId").is(medicoId));
+    <T> T conNotificacionesDeCancelacion(Function<List<Cita>, T> operacion) {
+        List<Cita> canceladas = new ArrayList<>();
+        try {
+            synchronized (this) {
+                return operacion.apply(canceladas);
+            }
+        } finally {
+            canceladas.forEach(cita -> notificar(cita, true));
+        }
     }
 
-    public void cancelarCitasFuturasDePaciente(String pacienteId) {
-        cancelarCitasFuturas(Criteria.where("pacienteId").is(pacienteId));
+    void cancelarCitasFuturasDeMedico(String medicoId, List<Cita> canceladas) {
+        cancelarCitasFuturas(Criteria.where("medicoId").is(medicoId), canceladas);
     }
 
-    private void cancelarCitasFuturas(Criteria titular) {
+    void cancelarCitasFuturasDePaciente(String pacienteId, List<Cita> canceladas) {
+        cancelarCitasFuturas(Criteria.where("pacienteId").is(pacienteId), canceladas);
+    }
+
+    private void cancelarCitasFuturas(Criteria titular, List<Cita> canceladas) {
         Query filtro = Query.query(titular
                 .and("estado").is(EstadoCita.PROGRAMADA)
                 .and("fechaHora").gt(LocalDateTime.now()));
+        Query consultaIds = Query.of(filtro);
+        consultaIds.fields().include("id");
+
         try {
-            mongoTemplate.updateMulti(filtro, Update.update("estado", EstadoCita.CANCELADA), Cita.class);
+            for (Cita candidata : mongoTemplate.find(consultaIds, Cita.class)) {
+                Query cambio = Query.of(filtro).addCriteria(Criteria.where("id").is(candidata.getId()));
+                Cita confirmada = marcarCancelada(cambio);
+                if (confirmada != null) {
+                    confirmada.setEstado(EstadoCita.CANCELADA);
+                    canceladas.add(confirmada);
+                }
+            }
         } catch (DataAccessException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "El registro se suspendió, pero no se pudo confirmar la cancelación de todas sus citas futuras",
@@ -235,15 +246,43 @@ public class CitaService {
         }
     }
 
-    public synchronized Cita cancelarCita(String id) {
-        Cita cita = citaRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Cita no encontrada con el ID: " + id));
-        if (cita.getEstado() != EstadoCita.CANCELADA) {
-            cita.setEstado(EstadoCita.CANCELADA);
-            return citaRepository.save(cita);
-        } else {
-            return cita;
+    public Cita cancelarCita(String id) {
+        return conNotificacionesDeCancelacion(canceladas -> {
+            Cita anterior = marcarCancelada(Query.query(Criteria.where("id").is(id)
+                    .and("estado").ne(EstadoCita.CANCELADA)));
+            if (anterior == null) {
+                return citaRepository.findById(id)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, "Cita no encontrada con el ID: " + id));
+            }
+
+            if (anterior.getEstado() == EstadoCita.PROGRAMADA) canceladas.add(anterior);
+            anterior.setEstado(EstadoCita.CANCELADA);
+            return anterior;
+        });
+    }
+
+    private Cita marcarCancelada(Query cambio) {
+        // findAndModify devuelve el documento anterior únicamente si la escritura encontró una coincidencia.
+        return mongoTemplate.findAndModify(cambio, Update.update("estado", EstadoCita.CANCELADA), Cita.class);
+    }
+
+    private void notificar(Cita cita, boolean cancelada) {
+        try {
+            Optional<Paciente> paciente = pacienteRepository.findById(cita.getPacienteId());
+            if (paciente.isEmpty() || paciente.get().getCorreo() == null || paciente.get().getCorreo().isBlank()) return;
+
+            Optional<Medico> medico = medicoRepository.findById(cita.getMedicoId());
+            if (medico.isEmpty()) return;
+
+            if (cancelada) {
+                correoService.enviarCorreoCancelacion(paciente.get(), medico.get(), cita);
+            } else {
+                correoService.enviarCorreoConfirmacion(paciente.get(), medico.get(), cita);
+            }
+        } catch (RuntimeException e) {
+            // Las excepciones de SMTP pueden contener destinatarios y respuestas del servidor.
+            log.warn("No se pudo enviar una notificación de cita ({})", e.getClass().getSimpleName());
         }
     }
 }

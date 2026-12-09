@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -41,7 +42,7 @@ class UsuarioServiceTest {
     @Mock private UsuarioRepository usuarios;
     @Mock private MedicoRepository medicos;
     @Mock private MedicoService medicoService;
-    @Mock private CitaService citaService;
+    @Spy private CitaService citaService = new CitaService(null, null, null, null, null);
     @Mock private PasswordEncoder passwordEncoder;
     @InjectMocks private UsuarioService servicio;
 

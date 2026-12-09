@@ -14,15 +14,23 @@ import mx.unam.aragon.tsp.medisync.models.Paciente;
 import mx.unam.aragon.tsp.medisync.repositories.CitaRepository;
 import mx.unam.aragon.tsp.medisync.repositories.MedicoRepository;
 import mx.unam.aragon.tsp.medisync.repositories.PacienteRepository;
+import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.UpdateDefinition;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.times;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,6 +45,9 @@ class CitaServiceTest {
 
     @Mock
     private CitaRepository citaRepository;
+
+    @Mock
+    private MongoTemplate mongoTemplate;
 
     @Mock
     private CorreoService correoService;
@@ -68,54 +79,53 @@ class CitaServiceTest {
     }
 
     @Test
-    void notificaAlCorreoDelPacienteCuandoNoExisteConflicto() {
-        Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
-        Paciente paciente = new Paciente();
-        paciente.setCorreo("paciente@example.com");
-        configurarPacienteActivo(cita, paciente);
-        configurarMedicoActivo(cita);
-        when(citaRepository.buscarPosiblesTraslapes("medico-123", "paciente-123",
-                cita.getFechaHora().minusMinutes(Cita.DURACION_MAXIMA), cita.calcularFin())).thenReturn(List.of());
+    void notificaAlCorreoDelPacienteDespuesDeGuardar() {
+        Cita cita = configurarAltaSinConflicto();
+        Paciente paciente = pacienteConCorreo(cita, "paciente@example.com");
+        Medico medico = medico(cita.getMedicoId());
+        when(medicoRepository.findById(medico.getId())).thenReturn(Optional.of(medico));
         when(citaRepository.save(cita)).thenReturn(cita);
 
         assertSame(cita, citaService.crearCita(cita));
 
-        verify(correoService).enviarCorreoConfirmacion(
-                "paciente@example.com", cita.getFechaHora().toString());
+        var orden = inOrder(citaRepository, correoService);
+        orden.verify(citaRepository).save(cita);
+        orden.verify(correoService).enviarCorreoConfirmacion(paciente, medico, cita);
     }
 
     @Test
     void noFallaNiEnviaCorreoCuandoElPacienteNoTieneCorreo() {
-        Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
-        Paciente paciente = new Paciente();
-        configurarPacienteActivo(cita, paciente);
-        configurarMedicoActivo(cita);
-        when(citaRepository.buscarPosiblesTraslapes("medico-123", "paciente-123",
-                cita.getFechaHora().minusMinutes(Cita.DURACION_MAXIMA), cita.calcularFin())).thenReturn(List.of());
+        Cita cita = configurarAltaSinConflicto();
+        pacienteConCorreo(cita, null);
         when(citaRepository.save(cita)).thenReturn(cita);
 
         assertSame(cita, citaService.crearCita(cita));
-
-        verify(correoService, never()).enviarCorreoConfirmacion(
-                anyString(), anyString());
+        verifyNoInteractions(correoService);
     }
 
     @Test
     void conservaLaCitaSiFallaElEnvioDelCorreo() {
-        Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
-        Paciente paciente = new Paciente();
-        paciente.setCorreo("paciente@example.com");
-        configurarPacienteActivo(cita, paciente);
-        configurarMedicoActivo(cita);
-        when(citaRepository.buscarPosiblesTraslapes("medico-123", "paciente-123",
-                cita.getFechaHora().minusMinutes(Cita.DURACION_MAXIMA), cita.calcularFin())).thenReturn(List.of());
+        Cita cita = configurarAltaSinConflicto();
+        Paciente paciente = pacienteConCorreo(cita, "paciente@example.com");
+        Medico medico = medico(cita.getMedicoId());
+        when(medicoRepository.findById(medico.getId())).thenReturn(Optional.of(medico));
         when(citaRepository.save(cita)).thenReturn(cita);
         doThrow(new RuntimeException("SMTP no disponible"))
-                .when(correoService).enviarCorreoConfirmacion(anyString(), anyString());
+                .when(correoService).enviarCorreoConfirmacion(paciente, medico, cita);
 
         assertSame(cita, citaService.crearCita(cita));
 
         verify(citaRepository).save(cita);
+        verify(correoService).enviarCorreoConfirmacion(paciente, medico, cita);
+    }
+
+    @Test
+    void noNotificaSiFallaLaPersistencia() {
+        Cita cita = configurarAltaSinConflicto();
+        when(citaRepository.save(cita)).thenThrow(new DataAccessResourceFailureException("MongoDB no disponible"));
+
+        assertThrows(DataAccessResourceFailureException.class, () -> citaService.crearCita(cita));
+        verifyNoInteractions(correoService);
     }
 
     @Test
@@ -165,15 +175,53 @@ class CitaServiceTest {
     @Test
     void cancelaCitaSinEliminarlaYUnaSegundaCancelacionEsIdempotente() {
         Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
+        Paciente paciente = pacienteConCorreo(cita, "paciente@example.com");
+        Medico medico = medico(cita.getMedicoId());
+        when(medicoRepository.findById(medico.getId())).thenReturn(Optional.of(medico));
         when(citaRepository.findById("cita-123")).thenReturn(Optional.of(cita));
-        when(citaRepository.save(cita)).thenReturn(cita);
+        when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class)))
+                .thenAnswer(invocacion -> {
+                    Query filtro = invocacion.getArgument(0);
+                    UpdateDefinition cambio = invocacion.getArgument(1);
+                    assertEquals(new Document("id", "cita-123").append("estado",
+                            new Document("$ne", EstadoCita.CANCELADA)), filtro.getQueryObject());
+                    assertEquals(new Document("$set", new Document("estado", EstadoCita.CANCELADA)),
+                            cambio.getUpdateObject());
+                    return cita.getEstado() == EstadoCita.CANCELADA ? null : cita;
+                });
 
         assertSame(cita, citaService.cancelarCita("cita-123"));
         assertEquals(EstadoCita.CANCELADA, cita.getEstado());
         assertSame(cita, citaService.cancelarCita("cita-123"));
 
-        verify(citaRepository).save(cita);
+        var orden = inOrder(mongoTemplate, correoService);
+        orden.verify(mongoTemplate).findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class));
+        orden.verify(correoService).enviarCorreoCancelacion(paciente, medico, cita);
+        verify(correoService, times(1)).enviarCorreoCancelacion(paciente, medico, cita);
         verify(citaRepository, never()).deleteById("cita-123");
+    }
+
+    @Test
+    void conservaLaCancelacionManualSiFallaElCorreo() {
+        Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
+        Paciente paciente = pacienteConCorreo(cita, "paciente@example.com");
+        Medico medico = medico(cita.getMedicoId());
+        when(medicoRepository.findById(medico.getId())).thenReturn(Optional.of(medico));
+        when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class))).thenReturn(cita);
+        doThrow(new IllegalStateException("SMTP no disponible"))
+                .when(correoService).enviarCorreoCancelacion(paciente, medico, cita);
+
+        assertEquals(EstadoCita.CANCELADA, citaService.cancelarCita(cita.getId()).getEstado());
+
+        verify(correoService).enviarCorreoCancelacion(paciente, medico, cita);
+    }
+
+    @Test
+    void cancelarCitaAtendidaNoGeneraUnaNotificacion() {
+        Cita cita = cita("paciente-123", "medico-123", EstadoCita.ATENDIDA);
+        when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class))).thenReturn(cita);
+        citaService.cancelarCita("cita-123");
+        verifyNoInteractions(correoService, pacienteRepository, medicoRepository);
     }
 
     @Test
@@ -254,6 +302,23 @@ class CitaServiceTest {
         verifyNoInteractions(citaRepository, correoService);
     }
 
+    private Cita configurarAltaSinConflicto() {
+        Cita cita = cita("paciente-123", "medico-123", EstadoCita.PROGRAMADA);
+        configurarPacienteActivo(cita, new Paciente());
+        configurarMedicoActivo(cita);
+        when(citaRepository.buscarPosiblesTraslapes("medico-123", "paciente-123",
+                cita.getFechaHora().minusMinutes(Cita.DURACION_MAXIMA), cita.calcularFin())).thenReturn(List.of());
+        return cita;
+    }
+
+    private Paciente pacienteConCorreo(Cita cita, String destinatario) {
+        Paciente paciente = new Paciente();
+        paciente.setId(cita.getPacienteId());
+        paciente.setCorreo(destinatario);
+        when(pacienteRepository.findById(paciente.getId())).thenReturn(Optional.of(paciente));
+        return paciente;
+    }
+
     private void configurarPacienteActivo(Cita cita, Paciente paciente) {
         paciente.setId(cita.getPacienteId());
         paciente.setActivo(true);
@@ -278,6 +343,7 @@ class CitaServiceTest {
 
     private Cita cita(String pacienteId, String medicoId, EstadoCita estado) {
         Cita cita = new Cita();
+        cita.setId("cita-123");
         cita.setPacienteId(pacienteId);
         cita.setMedicoId(medicoId);
         cita.setFechaHora(LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY)).atTime(10, 0));

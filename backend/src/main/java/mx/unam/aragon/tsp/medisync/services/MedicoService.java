@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import mx.unam.aragon.tsp.medisync.dtos.MedicoRequestDTO;
 import mx.unam.aragon.tsp.medisync.dtos.MedicoResponseDTO;
 import mx.unam.aragon.tsp.medisync.models.HorarioLaboral;
+import mx.unam.aragon.tsp.medisync.models.Cita;
 import mx.unam.aragon.tsp.medisync.models.Medico;
 import mx.unam.aragon.tsp.medisync.models.Rol;
 import mx.unam.aragon.tsp.medisync.models.Usuario;
@@ -216,51 +217,53 @@ public class MedicoService {
 
     public MedicoResponseDTO cambiarEstadoMedico(
             String id, boolean activo) {
-        synchronized (citaService) {
-            Medico medico = medicoRepository.findById(id)
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "Médico no encontrado"));
+        return citaService.conNotificacionesDeCancelacion(canceladas -> cambiarEstadoMedico(id, activo, canceladas));
+    }
 
-            Usuario usuario = usuarioRepository
-                    .findById(medico.getUsuarioId())
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "Cuenta de usuario asociada no encontrada"));
+    MedicoResponseDTO cambiarEstadoMedico(String id, boolean activo, List<Cita> canceladas) {
+        Medico medico = medicoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Médico no encontrado"));
 
-            medico.setActivo(activo);
-            if (usuario.isActivo() != activo) {
-                usuario.revocarSesiones();
-            }
-            usuario.setActivo(activo);
+        Usuario usuario = usuarioRepository
+                .findById(medico.getUsuarioId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Cuenta de usuario asociada no encontrada"));
 
-            Medico actualizado;
-            try {
-                usuarioRepository.save(usuario);
-                actualizado = medicoRepository.save(medico);
-            } catch (DataAccessException e) {
-                // Una escritura puede haber llegado a MongoDB antes de que se interrumpiera la respuesta.
-                try {
-                    medicoRepository.findById(id).ifPresent(perfil -> {
-                        usuario.setActivo(perfil.isActivo());
-                        usuarioRepository.save(usuario);
-                    });
-                } catch (DataAccessException errorSincronizacion) {
-                    e.addSuppressed(errorSincronizacion);
-                }
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                        "No se pudo confirmar el cambio de estado del médico y su cuenta", e);
-            }
-
-            if (!activo) {
-                citaService.cancelarCitasFuturasDeMedico(id);
-            }
-
-            return new MedicoResponseDTO(
-                    actualizado,
-                    usuario.getUsername(),
-                    usuario.getCorreo()
-            );
+        medico.setActivo(activo);
+        if (usuario.isActivo() != activo) {
+            usuario.revocarSesiones();
         }
+        usuario.setActivo(activo);
+
+        Medico actualizado;
+        try {
+            usuarioRepository.save(usuario);
+            actualizado = medicoRepository.save(medico);
+        } catch (DataAccessException e) {
+            // Una escritura puede haber llegado a MongoDB antes de que se interrumpiera la respuesta.
+            try {
+                medicoRepository.findById(id).ifPresent(perfil -> {
+                    usuario.setActivo(perfil.isActivo());
+                    usuarioRepository.save(usuario);
+                });
+            } catch (DataAccessException errorSincronizacion) {
+                e.addSuppressed(errorSincronizacion);
+            }
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "No se pudo confirmar el cambio de estado del médico y su cuenta", e);
+        }
+
+        if (!activo) {
+            citaService.cancelarCitasFuturasDeMedico(id, canceladas);
+        }
+
+        return new MedicoResponseDTO(
+                actualizado,
+                usuario.getUsername(),
+                usuario.getCorreo()
+        );
     }
 }

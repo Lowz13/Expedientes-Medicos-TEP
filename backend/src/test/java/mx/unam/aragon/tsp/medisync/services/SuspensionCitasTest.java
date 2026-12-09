@@ -2,10 +2,10 @@ package mx.unam.aragon.tsp.medisync.services;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-import com.mongodb.client.result.UpdateResult;
 import mx.unam.aragon.tsp.medisync.dtos.PacienteRequestDTO;
 import mx.unam.aragon.tsp.medisync.models.Cita;
 import mx.unam.aragon.tsp.medisync.models.EstadoCita;
@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -100,18 +101,33 @@ class SuspensionCitasTest {
             cambiarEstado = activo -> usuarioService.cambiarEstado(usuario.getId(), activo, admin.getId()).isActivo();
         }
 
+        Paciente paciente = pacienteConCorreo("paciente-123");
+        Cita futura = cita("futura", paciente.getId(), medico.getId(), 1, EstadoCita.PROGRAMADA);
+        Cita pasada = cita("pasada", paciente.getId(), medico.getId(), -1, EstadoCita.PROGRAMADA);
+        Cita atendida = cita("atendida", paciente.getId(), medico.getId(), 1, EstadoCita.ATENDIDA);
+        Cita cancelada = cita("cancelada", paciente.getId(), medico.getId(), 1, EstadoCita.CANCELADA);
+        Cita ajena = cita("ajena", paciente.getId(), "otro-medico", 1, EstadoCita.PROGRAMADA);
+        simularMongo(List.of(futura, pasada, atendida, cancelada, ajena));
+
         LocalDateTime antesDeSuspender = LocalDateTime.now();
         assertFalse(cambiarEstado.test(false));
         assertFalse(medico.isActivo());
         assertFalse(usuario.isActivo());
-        verificarActualizacionDeCitas("medicoId", medico.getId(), antesDeSuspender);
+        verificarActualizacionDeCitas("medicoId", medico.getId(), futura.getId(), antesDeSuspender);
+        assertEquals(EstadoCita.CANCELADA, futura.getEstado());
+        assertEquals(EstadoCita.PROGRAMADA, pasada.getEstado());
+        assertEquals(EstadoCita.ATENDIDA, atendida.getEstado());
+        assertEquals(EstadoCita.CANCELADA, cancelada.getEstado());
+        assertEquals(EstadoCita.PROGRAMADA, ajena.getEstado());
+        verify(correoService).enviarCorreoCancelacion(paciente, medico, futura);
 
         assertTrue(cambiarEstado.test(true));
         assertTrue(medico.isActivo());
         assertTrue(usuario.isActivo());
         verify(usuarioRepository, times(2)).save(usuario);
         verifyNoMoreInteractions(mongoTemplate);
-        verifyNoInteractions(citaRepository, correoService);
+        verifyNoInteractions(citaRepository);
+        verifyNoMoreInteractions(correoService);
     }
 
     @Test
@@ -119,31 +135,90 @@ class SuspensionCitasTest {
         Paciente paciente = pacienteRegistrado();
         PacienteService pacienteService = new PacienteService(pacienteRepository, citaService);
 
+        paciente.setCorreo("paciente@example.com");
+        Medico medico = medicoRegistrado();
+        Cita futura = cita("futura", paciente.getId(), medico.getId(), 1, EstadoCita.PROGRAMADA);
+        Cita ajena = cita("ajena", "otro-paciente", medico.getId(), 1, EstadoCita.PROGRAMADA);
+        simularMongo(List.of(futura, ajena));
+
         LocalDateTime antesDeSuspender = LocalDateTime.now();
         assertFalse(pacienteService.cambiarEstadoPaciente(paciente.getId(), false).isActivo());
-        verificarActualizacionDeCitas("pacienteId", paciente.getId(), antesDeSuspender);
+        verificarActualizacionDeCitas("pacienteId", paciente.getId(), futura.getId(), antesDeSuspender);
+        assertEquals(EstadoCita.CANCELADA, futura.getEstado());
+        assertEquals(EstadoCita.PROGRAMADA, ajena.getEstado());
+        verify(correoService).enviarCorreoCancelacion(paciente, medico, futura);
 
         assertTrue(pacienteService.cambiarEstadoPaciente(paciente.getId(), true).isActivo());
-        verifyNoMoreInteractions(mongoTemplate);
-        verifyNoInteractions(citaRepository, correoService);
+        verifyNoMoreInteractions(mongoTemplate, correoService);
+        verifyNoInteractions(citaRepository);
     }
 
     @Test
-    void devuelveErrorSiFallaLaCancelacionYPermiteReintentarLaSuspension() {
+    void devuelveErrorSiFallaLaCancelacionYNotificaSoloLasQuePudoConfirmar() {
         Paciente paciente = pacienteRegistrado();
+        paciente.setCorreo("paciente@example.com");
+        Medico medico = medicoRegistrado();
+        Cita primera = cita("primera", paciente.getId(), medico.getId(), 1, EstadoCita.PROGRAMADA);
+        Cita segunda = cita("segunda", paciente.getId(), medico.getId(), 2, EstadoCita.PROGRAMADA);
         PacienteService pacienteService = new PacienteService(pacienteRepository, citaService);
-        when(mongoTemplate.updateMulti(any(Query.class), any(UpdateDefinition.class), eq(Cita.class)))
+        when(mongoTemplate.find(any(Query.class), eq(Cita.class)))
+                .thenReturn(List.of(primera, segunda), List.of(segunda));
+        when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class)))
+                .thenReturn(primera)
                 .thenThrow(new DataAccessResourceFailureException("MongoDB no disponible"))
-                .thenReturn(UpdateResult.acknowledged(1, 1L, null));
+                .thenReturn(segunda);
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> pacienteService.cambiarEstadoPaciente(paciente.getId(), false));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
         assertFalse(paciente.isActivo());
+        assertEquals(EstadoCita.CANCELADA, primera.getEstado());
+        assertEquals(EstadoCita.PROGRAMADA, segunda.getEstado());
+        verify(correoService).enviarCorreoCancelacion(paciente, medico, primera);
+        verifyNoMoreInteractions(correoService);
+
         assertFalse(pacienteService.cambiarEstadoPaciente(paciente.getId(), false).isActivo());
-        verify(mongoTemplate, times(2))
-                .updateMulti(any(Query.class), any(UpdateDefinition.class), eq(Cita.class));
+        assertEquals(EstadoCita.CANCELADA, segunda.getEstado());
+        verify(mongoTemplate, times(3))
+                .findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class));
+        verify(correoService).enviarCorreoCancelacion(paciente, medico, segunda);
+        verifyNoMoreInteractions(correoService);
+    }
+
+    @Test
+    void unFalloSmtpNoBloqueaLosDemasAvisosNiRevierteLaSuspension() {
+        Paciente paciente = pacienteRegistrado();
+        paciente.setCorreo("paciente@example.com");
+        Medico medico = medicoRegistrado();
+        Cita primera = cita("primera", paciente.getId(), medico.getId(), 1, EstadoCita.PROGRAMADA);
+        Cita segunda = cita("segunda", paciente.getId(), medico.getId(), 2, EstadoCita.PROGRAMADA);
+        simularMongo(List.of(primera, segunda));
+        doAnswer(invocacion -> {
+            assertFalse(Thread.holdsLock(citaService));
+            throw new IllegalStateException("SMTP no disponible");
+        }).when(correoService).enviarCorreoCancelacion(paciente, medico, primera);
+        PacienteService pacienteService = new PacienteService(pacienteRepository, citaService);
+
+        assertFalse(pacienteService.cambiarEstadoPaciente(paciente.getId(), false).isActivo());
+
+        assertEquals(EstadoCita.CANCELADA, primera.getEstado());
+        assertEquals(EstadoCita.CANCELADA, segunda.getEstado());
+        verify(correoService).enviarCorreoCancelacion(paciente, medico, primera);
+        verify(correoService).enviarCorreoCancelacion(paciente, medico, segunda);
+    }
+
+    @Test
+    void noAvisaSiLaCitaCandidataYaNoCumpleElFiltroAlActualizar() {
+        Paciente paciente = pacienteRegistrado();
+        var candidata = cita("candidata", paciente.getId(), "medico-123", 1, EstadoCita.PROGRAMADA);
+        when(mongoTemplate.find(any(Query.class), eq(Cita.class))).thenReturn(List.of(candidata));
+        when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class))).thenReturn(null);
+        PacienteService pacienteService = new PacienteService(pacienteRepository, citaService);
+
+        assertFalse(pacienteService.cambiarEstadoPaciente(paciente.getId(), false).isActivo());
+
+        verifyNoInteractions(correoService);
     }
 
     @Test
@@ -178,10 +253,58 @@ class SuspensionCitasTest {
         return paciente;
     }
 
-    private void verificarActualizacionDeCitas(String campo, String id, LocalDateTime antesDeSuspender) {
+    private Paciente pacienteConCorreo(String id) {
+        Paciente paciente = new Paciente();
+        paciente.setId(id);
+        paciente.setCorreo("paciente@example.com");
+        when(pacienteRepository.findById(id)).thenReturn(Optional.of(paciente));
+        return paciente;
+    }
+
+    private Medico medicoRegistrado() {
+        Medico medico = new Medico();
+        medico.setId("medico-123");
+        when(medicoRepository.findById(medico.getId())).thenReturn(Optional.of(medico));
+        return medico;
+    }
+
+    private Cita cita(String id, String pacienteId, String medicoId, int dias, EstadoCita estado) {
+        Cita cita = new Cita();
+        cita.setId(id);
+        cita.setPacienteId(pacienteId);
+        cita.setMedicoId(medicoId);
+        cita.setFechaHora(LocalDateTime.now().plusDays(dias));
+        cita.setEstado(estado);
+        return cita;
+    }
+
+    private void simularMongo(List<Cita> citas) {
+        when(mongoTemplate.find(any(Query.class), eq(Cita.class))).thenAnswer(invocacion -> {
+            Query consulta = invocacion.getArgument(0);
+            return citas.stream().filter(cita -> coincide(cita, consulta.getQueryObject())).toList();
+        });
+        when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class)))
+                .thenAnswer(invocacion -> {
+                    Query consulta = invocacion.getArgument(0);
+                    return citas.stream().filter(cita -> cita.getId().equals(consulta.getQueryObject().get("id")))
+                            .filter(cita -> coincide(cita, consulta.getQueryObject())).findFirst().orElse(null);
+                });
+    }
+
+    private boolean coincide(Cita cita, Document filtro) {
+        LocalDateTime corte = filtro.get("fechaHora", Document.class).get("$gt", LocalDateTime.class);
+        return cita.getEstado() == filtro.get("estado") && cita.getFechaHora().isAfter(corte)
+                && filtro.getOrDefault("medicoId", cita.getMedicoId()).equals(cita.getMedicoId())
+                && filtro.getOrDefault("pacienteId", cita.getPacienteId()).equals(cita.getPacienteId());
+    }
+
+    private void verificarActualizacionDeCitas(
+            String campo, String id, String citaId, LocalDateTime antesDeSuspender) {
         ArgumentCaptor<Query> consulta = ArgumentCaptor.forClass(Query.class);
+        ArgumentCaptor<Query> cambio = ArgumentCaptor.forClass(Query.class);
         ArgumentCaptor<UpdateDefinition> actualizacion = ArgumentCaptor.forClass(UpdateDefinition.class);
-        verify(mongoTemplate).updateMulti(consulta.capture(), actualizacion.capture(), eq(Cita.class));
+        verify(mongoTemplate).find(consulta.capture(), eq(Cita.class));
+        verify(mongoTemplate).findAndModify(cambio.capture(), actualizacion.capture(), eq(Cita.class));
 
         Document filtro = consulta.getValue().getQueryObject();
         LocalDateTime corte = filtro.get("fechaHora", Document.class).get("$gt", LocalDateTime.class);
@@ -190,6 +313,7 @@ class SuspensionCitasTest {
         assertEquals(new Document(campo, id)
                 .append("estado", EstadoCita.PROGRAMADA)
                 .append("fechaHora", new Document("$gt", corte)), filtro);
+        assertEquals(new Document(filtro).append("id", citaId), cambio.getValue().getQueryObject());
         assertEquals(new Document("$set", new Document("estado", EstadoCita.CANCELADA)),
                 actualizacion.getValue().getUpdateObject());
     }

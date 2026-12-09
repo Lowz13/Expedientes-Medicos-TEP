@@ -1,37 +1,63 @@
 package mx.unam.aragon.tsp.medisync.services;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.mail.SimpleMailMessage;
+import java.nio.charset.StandardCharsets;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
+import mx.unam.aragon.tsp.medisync.models.Cita;
+import mx.unam.aragon.tsp.medisync.models.Medico;
+import mx.unam.aragon.tsp.medisync.models.Paciente;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 @Service
 public class CorreoService {
 
-    @Autowired
-    private JavaMailSender mailSender;
+    private final JavaMailSender mailSender;
+    private final String remitente;
 
-    // Método auxiliar para enviar confirmaciones recibiendo el correo en texto (String)
-    public void enviarCorreoConfirmacion(String correoDestino, String fechaCita) {
-        String asunto = "Confirmación de Cita Médica - MediSync";
-        String cuerpo = "Hola, tu cita médica ha sido registrada exitosamente.\n\n" +
-                        "Fecha y hora programada: " + fechaCita + "\n\n" +
-                        "¡Gracias por usar MediSync!";
-        
-        enviarCorreo(correoDestino, asunto, cuerpo);
+    public CorreoService(JavaMailSender mailSender, @Value("${spring.mail.username}") String remitente) {
+        this.mailSender = mailSender;
+        this.remitente = remitente;
     }
 
-    // Método general para enviar cualquier correo electrónico
-    public void enviarCorreo(String para, String asunto, String cuerpo) {
+    public void enviarCorreoConfirmacion(Paciente paciente, Medico medico, Cita cita) {
+        InternetAddress destinatario = validarDestinatario(paciente.getCorreo());
+        if (destinatario != null) enviar(destinatario, PlantillasCorreoCita.confirmacion(paciente, medico, cita));
+    }
+
+    public void enviarCorreoCancelacion(Paciente paciente, Medico medico, Cita cita) {
+        InternetAddress destinatario = validarDestinatario(paciente.getCorreo());
+        if (destinatario != null) enviar(destinatario, PlantillasCorreoCita.cancelacion(paciente, medico, cita));
+    }
+
+    private InternetAddress validarDestinatario(String correo) {
+        if (correo == null || correo.isBlank()) return null;
+        String direccion = correo.trim();
         try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setTo(para);
-            message.setSubject(asunto);
-            message.setText(cuerpo);
-            
-            mailSender.send(message);
-        } catch (Exception e) {
-            throw new RuntimeException("Error al enviar el correo electrónico: " + e.getMessage(), e);
+            InternetAddress destinatario = new InternetAddress(direccion, true);
+            destinatario.validate();
+            return !destinatario.isGroup() && direccion.equals(destinatario.getAddress()) ? destinatario : null;
+        } catch (AddressException e) {
+            return null;
         }
+    }
+
+    private void enviar(InternetAddress destinatario, PlantillasCorreoCita.Mensaje contenido) {
+        var correo = mailSender.createMimeMessage();
+        try {
+            var mensaje = new MimeMessageHelper(correo, true, StandardCharsets.UTF_8.name());
+            mensaje.setFrom(remitente);
+            mensaje.setTo(destinatario);
+            mensaje.setSubject(contenido.asunto());
+            mensaje.setText(contenido.texto(), contenido.html());
+        } catch (MessagingException e) {
+            throw new MailPreparationException("No se pudo preparar la notificación de cita", e);
+        }
+        mailSender.send(correo);
     }
 }
