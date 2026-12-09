@@ -29,6 +29,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.UpdateDefinition;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -38,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -46,6 +50,7 @@ class DisponibilidadCitasTest {
 
     private final LocalDate lunes = LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
 
+    @Mock private MongoTemplate mongoTemplate;
     @Mock private CitaRepository citaRepository;
     @Mock private CorreoService correoService;
     @Mock private MedicoRepository medicoRepository;
@@ -161,7 +166,8 @@ class DisponibilidadCitasTest {
         anterior.setId("anterior");
         List<Cita> citas = new ArrayList<>(List.of(anterior));
         simularCitas(citas);
-        when(citaRepository.findById("anterior")).thenReturn(Optional.of(anterior));
+        when(mongoTemplate.findAndModify(any(Query.class), any(UpdateDefinition.class), eq(Cita.class)))
+                .thenReturn(anterior);
         when(citaRepository.save(any(Cita.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
 
         var disponibilidad = citaService.consultarDisponibilidad("medico", "paciente", lunes, 30);

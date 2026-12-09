@@ -82,7 +82,7 @@ public class UsuarioService {
     }
 
     public UsuarioResponseDto cambiarEstado(String id, boolean activo, String administradorId) {
-        synchronized (citaService) {
+        return citaService.conNotificacionesDeCancelacion(canceladas -> {
             boolean administradorActivo = usuarioRepository.findById(administradorId)
                     .filter(Usuario::isActivo)
                     .filter(usuario -> usuario.getRol() == Rol.ADMIN)
@@ -104,7 +104,7 @@ public class UsuarioService {
                 Medico medico = medicoRepository.findByUsuarioId(id)
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                                 "La cuenta médica no tiene un perfil profesional asociado"));
-                medicoService.cambiarEstadoMedico(medico.getId(), activo);
+                medicoService.cambiarEstadoMedico(medico.getId(), activo, canceladas);
                 return consultarUsuario(id);
             }
 
@@ -112,7 +112,7 @@ public class UsuarioService {
             usuario.setActivo(activo);
             usuario.revocarSesiones();
             return guardar(usuario);
-        }
+        });
     }
 
     private Usuario buscarUsuario(String id) {

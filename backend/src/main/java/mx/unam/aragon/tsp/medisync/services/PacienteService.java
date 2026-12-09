@@ -109,7 +109,7 @@ public class PacienteService {
 
     public PacienteResponseDTO cambiarEstadoPaciente(
             String id, boolean activo) {
-        synchronized (citaService) {
+        return citaService.conNotificacionesDeCancelacion(canceladas -> {
             Paciente paciente = pacienteRepository.findById(id)
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
@@ -125,10 +125,10 @@ public class PacienteService {
             }
 
             if (!activo) {
-                citaService.cancelarCitasFuturasDePaciente(id);
+                citaService.cancelarCitasFuturasDePaciente(id, canceladas);
             }
 
             return new PacienteResponseDTO(actualizado);
-        }
+        });
     }
 }
