@@ -1,0 +1,29 @@
+# Foundathyon Deploy: https://expedientes-medicos-tep-yo.foundathyon.dev
+# Needs the repository secret FOUNDATHYON_REGISTRY_TOKEN (Settings > Secrets and variables > Actions)
+# with the fdr_... token of the service. Configuring the service from the panel installs both.
+name: "Foundathyon Deploy (expedientes-medicos-tep-yo)"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "foundathyon-deploy-expedientes-medicos-tep-yo"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: fundathyon/deploy-action@v1
+        with:
+          organization: "yo-u12x"
+          service: "expedientes-medicos-tep"
+          token: ${{ secrets.FOUNDATHYON_REGISTRY_TOKEN }}
+          registry: "registry.foundathyon.dev"
+          url: "https://expedientes-medicos-tep-yo.foundathyon.dev"
