@@ -28,4 +28,4 @@ jobs:
           registry: "registry.foundathyon.dev"
           url: "https://medisync-yo-u12x.foundathyon.dev"
           context: "backend"
-          dockerfile: "backend/Dockerfile"
+          dockerfile: "Dockerfile"
