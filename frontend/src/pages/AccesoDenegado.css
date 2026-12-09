@@ -1,0 +1,48 @@
+.medisync-layout__main--acceso-denegado {
+  display: grid;
+  place-items: center;
+}
+
+.acceso-denegado {
+  box-sizing: border-box;
+  width: min(100%, 34rem);
+  padding: clamp(18px, 5vw, 40px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: center;
+}
+
+.acceso-denegado__icono {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-background);
+  color: var(--color-primary);
+}
+
+.acceso-denegado__codigo {
+  margin: 0;
+  color: var(--color-primary);
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.acceso-denegado h2 {
+  margin: 4px 0 12px;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+
+.acceso-denegado h2:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+}
+
+.acceso-denegado__ayuda {
+  margin-bottom: 24px;
+  color: var(--color-muted);
+}
