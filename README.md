@@ -291,10 +291,18 @@ npm run build
 
 En equipos con recursos limitados, usa `npm run test -- --maxWorkers=1`. Vitest y Testing Library cubren la expiración de sesión, rutas protegidas, errores 403 y 404, estados visuales, ordenamiento de citas y navegación para registrar o recuperar una consulta.
 
-### Postman y k6
+### Postman
 
 - **Postman.** Importa la [colección de módulos clínicos](postman/MediSync%20-%20Backend%20B%20%28M%C3%B3dulos%20Cl%C3%ADnicos%29.postman_collection.json). Usa `baseUrl=http://localhost:8080`, solicita un token con `POST /api/auth/login` y configura **Bearer Token** según el rol que se esté probando. Usa identificadores de registros de prueba y un PDF o imagen ficticia para la carga. La colección conserva autenticación básica, valores fijos y payloads de una versión anterior. Adapta esos elementos antes de ejecutarla.
-- **k6.** El [script de rendimiento](k6/medisync-test.js) consulta citas e historial. Usa `k6 run -e BASE_URL=http://localhost:8080 k6/medisync-test.js` desde la raíz una vez adaptado el script a JWT y a un ID de paciente existente en el entorno de prueba. Sin esos ajustes, cambiar el puerto no basta. La [nota de rendimiento](k6/README.md) describe su alcance original y conserva una ruta de colección antigua.
+
+### Pruebas de rendimiento
+
+Con Grafana k6 v2.3.0 se realizaron tres Smoke Tests de lectura autenticada en Foundathyon, con 3, 3 y 6 usuarios virtuales. Los tres obtuvieron un 100 % de validaciones exitosas y un 0 % de errores HTTP. El p95 fue de 540.70, 496.74 y 351.67 ms, respectivamente. Los dos últimos cumplieron los tres criterios de aceptación. La ejecución del Load Test de 60 segundos sigue pendiente.
+
+- [Guía de ejecución, métricas y resultados](k6/README.md).
+- Reportes originales disponibles en el equipo de pruebas. [Tres usuarios](k6/reporte-smoke-web.html) · [Seis usuarios](k6/reporte-6-usuarios-web.html).
+- Copias revisadas para compartir. [Tres usuarios](k6/publicacion/reporte-smoke-web.html) · [Seis usuarios](k6/publicacion/reporte-6-usuarios-web.html).
+- [Dirección prevista de GitHub Pages](https://lowz13.github.io/Expedientes-Medicos-TEP/), disponible después de habilitar Pages y ejecutar el workflow.
 
 ## Seguridad, privacidad y limitaciones
 
