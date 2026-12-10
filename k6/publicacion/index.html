@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediSync | Evidencias de rendimiento</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, Arial, sans-serif;
+      color: #203047;
+      background: #f5f8fb;
+      --primary: #176b87;
+      --primary-hover: #13566d;
+      --border: #dce6ef;
+      --muted: #52647a;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.55; }
+    main { width: min(100% - 2rem, 70rem); margin: 0 auto; padding-bottom: 3rem; }
+    h1, h2 { line-height: 1.2; margin: 0; }
+    h1 { font-size: clamp(2rem, 5vw, 3.25rem); }
+    h2 { font-size: 1.35rem; }
+    p { margin: 0; }
+    a:focus-visible, .table-wrap:focus-visible { outline: 3px solid #13566d; outline-offset: 4px; }
+    a { color: var(--primary-hover); }
+
+    .hero {
+      margin-top: 1.5rem;
+      border-radius: 1.25rem;
+      padding: clamp(1.5rem, 4vw, 3rem);
+      background: linear-gradient(125deg, #13566d, #176b87);
+      color: #fff;
+    }
+    .brand { margin-bottom: 1rem; font-size: 1.2rem; font-weight: 750; }
+    .hero p:last-child { max-width: 60ch; margin-top: 0.75rem; color: #edf7fa; }
+    section { margin-top: 2rem; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+      gap: 0.85rem;
+      margin: 1rem 0;
+    }
+    .metrics div { padding: 1rem; background: #fff; border: 1px solid var(--border); border-radius: 0.8rem; }
+    .metrics dt { color: var(--muted); font-size: 0.92rem; }
+    .metrics dd { margin: 0.15rem 0 0; color: var(--primary-hover); font-size: 1.6rem; font-weight: 750; }
+    .report-links { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+    .report-links a {
+      display: inline-block;
+      padding: 0.65rem 0.95rem;
+      border: 1px solid var(--primary);
+      border-radius: 0.55rem;
+      background: #fff;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .report-links a:hover { background: #e7f3f6; text-decoration: underline; }
+
+    .table-wrap { overflow-x: auto; margin-top: 1rem; border: 1px solid var(--border); border-radius: 0.8rem; }
+    table { width: 100%; min-width: 37rem; border-collapse: collapse; background: #fff; font-variant-numeric: tabular-nums; }
+    th, td { padding: 0.58rem 0.9rem; text-align: right; }
+    th:first-child { text-align: left; }
+    thead { background: #e7f3f6; color: #13566d; }
+    tbody tr + tr { border-top: 1px solid var(--border); }
+    tbody th { font-weight: 600; }
+    .over-threshold { color: #934007; font-weight: 700; }
+    .summary { margin-top: 0.75rem; color: var(--muted); }
+    .pending { padding: 1.1rem 1.2rem; border-left: 4px solid #b5670e; border-radius: 0.5rem; background: #fff6e8; }
+    .pending p { margin-top: 0.35rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <p class="brand">MediSync</p>
+      <h1>Evidencias de rendimiento</h1>
+      <p>Tres Smoke Tests con Grafana k6 v2.3.0 midieron las lecturas autenticadas de la API desplegada en Foundathyon.</p>
+    </header>
+
+    <section aria-labelledby="latest">
+      <h2 id="latest">Smoke Test 3</h2>
+      <dl class="metrics">
+        <div><dt>Usuarios virtuales</dt><dd>6</dd></div>
+        <div><dt>Validaciones exitosas</dt><dd>100 %</dd></div>
+        <div><dt>Errores HTTP</dt><dd>0 %</dd></div>
+        <div><dt>Tiempo de respuesta p95</dt><dd>351.67 ms</dd></div>
+      </dl>
+      <nav aria-label="Reportes de Grafana k6" class="report-links">
+        <a href="reporte-smoke-web.html">Abrir reporte de tres usuarios</a>
+        <a href="reporte-6-usuarios-web.html">Abrir reporte de seis usuarios</a>
+      </nav>
+    </section>
+
+    <section aria-labelledby="comparison">
+      <h2 id="comparison">Comparación de resultados</h2>
+      <div class="table-wrap" role="region" aria-labelledby="comparison" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Métrica</th>
+              <th scope="col">Smoke Test 1</th>
+              <th scope="col">Smoke Test 2</th>
+              <th scope="col">Smoke Test 3</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Usuarios virtuales</th><td>3</td><td>3</td><td>6</td></tr>
+            <tr><th scope="row">Peticiones HTTP</th><td>9</td><td>9</td><td>15</td></tr>
+            <tr><th scope="row">Tiempo mínimo</th><td>117.86 ms</td><td>106.01 ms</td><td>138.31 ms</td></tr>
+            <tr><th scope="row">Tiempo promedio</th><td>278.84 ms</td><td>264.13 ms</td><td>201.36 ms</td></tr>
+            <tr><th scope="row">Mediana</th><td>226.70 ms</td><td>206.01 ms</td><td>169.54 ms</td></tr>
+            <tr><th scope="row">Tiempo máximo</th><td>624.21 ms</td><td>499.14 ms</td><td>374.74 ms</td></tr>
+            <tr><th scope="row">p90</th><td>457.19 ms</td><td>494.34 ms</td><td>328.16 ms</td></tr>
+            <tr><th scope="row">p95</th><td class="over-threshold">540.70 ms</td><td>496.74 ms</td><td>351.67 ms</td></tr>
+            <tr><th scope="row">Peticiones por segundo</th><td>1.716</td><td>1.760</td><td>2.943</td></tr>
+            <tr><th scope="row">Validaciones exitosas</th><td>100 %</td><td>100 %</td><td>100 %</td></tr>
+            <tr><th scope="row">Errores HTTP</th><td>0 %</td><td>0 %</td><td>0 %</td></tr>
+            <tr><th scope="row">Iteraciones</th><td>3</td><td>3</td><td>6</td></tr>
+            <tr><th scope="row">Duración</th><td>5.2 s</td><td>5.1 s</td><td>5.1 s</td></tr>
+            <tr><th scope="row">Criterios aprobados</th><td>2/3</td><td>3/3</td><td>3/3</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="summary">Los umbrales fueron 100 % de validaciones exitosas, menos del 1 % de errores HTTP y p95 inferior a 500 ms. La primera prueba superó el límite de p95 y carece de reporte HTML.</p>
+    </section>
+
+    <section class="pending" aria-labelledby="pending">
+      <h2 id="pending">Prueba de carga sostenida pendiente</h2>
+      <p>El escenario de seis usuarios durante 60 segundos está implementado. Su ejecución remota depende de confirmar las condiciones de uso de Foundathyon. La capacidad máxima sigue sin determinarse.</p>
+    </section>
+  </main>
+</body>
+</html>
