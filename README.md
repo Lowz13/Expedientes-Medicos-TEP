@@ -52,6 +52,118 @@ La API aplica los permisos en Spring Security y en los controladores y servicios
 
 El módulo administrativo de pacientes muestra datos básicos. Recepción puede capturar valores clínicos desde el formulario autorizado sin recibir los anteriores en las respuestas generales. Omitir los campos clínicos al editar datos administrativos conserva el valor guardado.
 
+## Endpoints de la API REST
+
+- **URL base local** · [http://localhost:8080/api](http://localhost:8080/api)
+- **URL base desplegada** · [https://medisync-aragon-yo-u12x.foundathyon.dev/api](https://medisync-aragon-yo-u12x.foundathyon.dev/api)
+- **Swagger UI local** · [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+
+Envía `Authorization: Bearer TOKEN` en las rutas protegidas y `Content-Type: application/json` cuando la solicitud lleve un cuerpo JSON. Los valores entre llaves se sustituyen en la ruta. Los parámetros de consulta se añaden a la URL después de `?`. La carga de archivos usa `multipart/form-data`.
+
+### Autenticación
+
+| Método HTTP | Endpoint completo | Descripción de la operación | Roles autorizados | Parámetros relevantes | Código HTTP de respuesta exitosa |
+|---|---|---|---|---|---|
+| `POST` | `/api/auth/login` | Valida las credenciales de una cuenta activa y emite un JWT. | Público | **JSON** con `identificador` (usuario o correo) y `password`. | `200` |
+| `POST` | `/api/auth/logout` | Devuelve un mensaje de confirmación del cierre de sesión. | Público | Sin parámetros ni cuerpo. | `200` |
+
+Al cerrar sesión, el cliente descarta el JWT. El cierre no revoca automáticamente el token en el servidor.
+
+### Gestión de usuarios
+
+| Método HTTP | Endpoint completo | Descripción de la operación | Roles autorizados | Parámetros relevantes | Código HTTP de respuesta exitosa |
+|---|---|---|---|---|---|
+| `POST` | `/api/usuarios` | Crea una cuenta de administración o recepción. | `ADMIN` | **JSON** con los datos de usuario, `password` y `rol` (`ADMIN` o `RECEPCIONISTA`). | `201` |
+| `GET` | `/api/usuarios` | Lista cuentas activas y, si se solicita, también las suspendidas. | `ADMIN` | **Consulta** con `incluirSuspendidos` (booleano opcional, `false` por defecto). | `200` |
+| `GET` | `/api/usuarios/{id}` | Obtiene una cuenta activa o suspendida. | `ADMIN` | **Ruta** con `id` de usuario. | `200` |
+| `PUT` | `/api/usuarios/{id}` | Actualiza los datos de una cuenta de administración o recepción. | `ADMIN` | **Ruta** con `id` de usuario. **JSON** con los datos de usuario. | `200` |
+| `PATCH` | `/api/usuarios/{id}/estado` | Suspende o reactiva una cuenta. Protege contra la autosuspensión y la suspensión del último administrador activo. | `ADMIN` | **Ruta** con `id` de usuario. **JSON** con `activo` (booleano obligatorio). | `200` |
+| `PATCH` | `/api/usuarios/{id}/password` | Restablece la contraseña e invalida las sesiones anteriores. | `ADMIN` | **Ruta** con `id` de usuario. **JSON** con `password` (mínimo de 8 caracteres y máximo de 72 bytes en UTF-8). | `204` |
+
+Los datos de usuario en el cuerpo JSON son `username`, `nombre`, `apellidoPaterno`, `fechaNacimiento`, `correo`, `telefono` y, opcionalmente, `apellidoMaterno`. Las cuentas médicas se crean y sus datos se editan desde el módulo Médicos.
+
+### Gestión de pacientes
+
+| Método HTTP | Endpoint completo | Descripción de la operación | Roles autorizados | Parámetros relevantes | Código HTTP de respuesta exitosa |
+|---|---|---|---|---|---|
+| `POST` | `/api/pacientes` | Registra un paciente activo y devuelve sus datos básicos. | `ADMIN`, `RECEPCIONISTA` | **JSON** con los datos de paciente. | `201` |
+| `GET` | `/api/pacientes` | Lista los datos básicos de pacientes activos. | `ADMIN`, `RECEPCIONISTA`, `MEDICO` | **Consulta** con `busqueda` (texto opcional que coincide parcialmente con el nombre o con ambos apellidos, sin distinguir mayúsculas). | `200` |
+| `GET` | `/api/pacientes/{id}` | Obtiene los datos básicos de un paciente activo. | `ADMIN`, `RECEPCIONISTA`, `MEDICO` | **Ruta** con `id` de paciente. | `200` |
+| `GET` | `/api/pacientes/todos` | Lista los datos básicos de pacientes activos y suspendidos. | `ADMIN`, `MEDICO` | Sin parámetros ni cuerpo. | `200` |
+| `GET` | `/api/pacientes/{id}/datos-clinicos` | Obtiene las alergias y los antecedentes de un paciente activo o suspendido. | `ADMIN`, `MEDICO` | **Ruta** con `id` de paciente. | `200` |
+| `PUT` | `/api/pacientes/{id}` | Actualiza un paciente activo y devuelve sus datos básicos. | `ADMIN`, `RECEPCIONISTA` | **Ruta** con `id` de paciente. **JSON** con los datos de paciente. | `200` |
+| `PATCH` | `/api/pacientes/{id}/estado` | Suspende o reactiva un paciente. La suspensión cancela sus citas futuras programadas. | `ADMIN` | **Ruta** con `id` de paciente. **Consulta** con `activo` (booleano obligatorio). | `200` |
+
+Los datos de paciente en el cuerpo JSON son `nombre`, `apellidoPaterno`, `apellidoMaterno`, `fechaNacimiento`, `telefono` y, opcionalmente, `correo`, `alergias` y `antecedentes`. `ADMIN` y `RECEPCIONISTA` pueden enviar los dos campos clínicos al registrar o editar. Al editar, omitir un campo clínico conserva su valor guardado. Las respuestas de datos básicos omiten ambos campos y su lectura está reservada a `ADMIN` y `MEDICO` en la ruta `datos-clinicos`.
+
+### Gestión de médicos
+
+| Método HTTP | Endpoint completo | Descripción de la operación | Roles autorizados | Parámetros relevantes | Código HTTP de respuesta exitosa |
+|---|---|---|---|---|---|
+| `POST` | `/api/medicos` | Crea un perfil médico y su cuenta vinculada con rol `MEDICO`. | `ADMIN` | **JSON** con los datos de médico y `password` inicial obligatorio. | `201` |
+| `GET` | `/api/medicos` | Lista médicos activos y permite filtrar por especialidad. | `ADMIN`, `RECEPCIONISTA` | **Consulta** con `especialidad` (texto opcional, coincidencia exacta sin distinguir mayúsculas). | `200` |
+| `GET` | `/api/medicos/{id}` | Obtiene un perfil médico activo. | `ADMIN`, `RECEPCIONISTA` | **Ruta** con `id` de médico. | `200` |
+| `GET` | `/api/medicos/todos` | Lista médicos activos y suspendidos. | `ADMIN` | Sin parámetros ni cuerpo. | `200` |
+| `PUT` | `/api/medicos/{id}` | Actualiza un perfil médico activo y su cuenta vinculada. | `ADMIN` | **Ruta** con `id` de médico. **JSON** con los datos de médico y `password` opcional. | `200` |
+| `PATCH` | `/api/medicos/{id}/estado` | Suspende o reactiva el perfil y su cuenta. La suspensión cancela sus citas futuras programadas. | `ADMIN` | **Ruta** con `id` de médico. **Consulta** con `activo` (booleano obligatorio). | `200` |
+
+Los datos de médico en el cuerpo JSON son `nombre`, `apellidoPaterno`, `telefono`, `especialidad`, `cedulaProfesional`, `username` y `correo`. Los campos `apellidoMaterno`, `fechaNacimiento` y `horariosLaborales` son opcionales. Cada intervalo de `horariosLaborales` contiene `dia`, `horaInicio` y `horaFin`. El campo anterior `horarios` admite una lista de cadenas.
+
+### Citas y disponibilidad
+
+| Método HTTP | Endpoint completo | Descripción de la operación | Roles autorizados | Parámetros relevantes | Código HTTP de respuesta exitosa |
+|---|---|---|---|---|---|
+| `POST` | `/api/citas` | Programa una cita dentro de la jornada del médico y valida los traslapes del médico y del paciente. | `ADMIN`, `RECEPCIONISTA` | **JSON** con `medicoId`, `pacienteId` y `fechaHora` (fecha y hora local ISO 8601). `motivo` y `duracionMinutos` son opcionales (15, 30, 45 o 60 minutos, con 30 por defecto). | `201` |
+| `GET` | `/api/citas` | Lista todas las citas para administración y recepción, y solo las asignadas al médico que consulta. | `ADMIN`, `RECEPCIONISTA`, `MEDICO` | Sin parámetros ni cuerpo. | `200` |
+| `GET` | `/api/citas/{id}` | Obtiene una cita. El médico solo puede consultar las que tiene asignadas. | `ADMIN`, `RECEPCIONISTA`, `MEDICO` | **Ruta** con `id` de cita. | `200` |
+| `GET` | `/api/citas/disponibilidad` | Devuelve la jornada y las opciones de horario tomando en cuenta las citas del médico y del paciente. | `ADMIN`, `RECEPCIONISTA` | **Consulta** con `medicoId`, `pacienteId` y `fecha` (`AAAA-MM-DD`), todos obligatorios. `duracionMinutos` es opcional (15, 30, 45 o 60, con 30 por defecto). | `200` |
+| `PATCH` | `/api/citas/{id}/cancelar` | Cancela una cita programada sin consulta vinculada. Si ya estaba cancelada, devuelve la cita. | `ADMIN`, `RECEPCIONISTA` | **Ruta** con `id` de cita. | `200` |
+
+### Consultas, historial clínico y reportes PDF
+
+| Método HTTP | Endpoint completo | Descripción de la operación | Roles autorizados | Parámetros relevantes | Código HTTP de respuesta exitosa |
+|---|---|---|---|---|---|
+| `POST` | `/api/consultas` | Registra una consulta para un paciente activo. Si está vinculada, completa el cierre de la cita asignada al médico. | `MEDICO` | **JSON** con `pacienteId`, `diagnostico` y `tratamiento`. `notasMedicas` y `citaId` son opcionales. El servidor asigna `medicoId` desde la sesión y genera `fechaConsulta`. | `201` |
+| `GET` | `/api/consultas/paciente/{pacienteId}` | Devuelve el historial clínico del paciente, incluso si está suspendido. | `ADMIN`, `MEDICO` | **Ruta** con `pacienteId`. | `200` |
+| `GET` | `/api/consultas/{id}` | Obtiene una consulta individual. | `ADMIN`, `MEDICO` | **Ruta** con `id` de consulta. | `200` |
+| `GET` | `/api/consultas/{id}/pdf` | Genera y devuelve el reporte de una consulta como `application/pdf`. | `ADMIN`, `MEDICO` | **Ruta** con `id` de consulta. | `200` |
+| `PATCH` | `/api/consultas/cita/{citaId}/cierre` | Completa el cierre de una cita a partir de su consulta ya guardada. | `MEDICO` titular de la cita y autor de la consulta | **Ruta** con `citaId`. Sin cuerpo. | `204` |
+
+Si el registro guardó la consulta pero quedó pendiente el cierre, el médico activo asignado a la cita y autor de la consulta puede usar el `PATCH` para marcarla como `ATENDIDA` sin volver a enviar los datos clínicos. Si el cierre ya se completó y la consulta coincide con la cita, repetir la petición devuelve `204`.
+
+### Archivos clínicos
+
+| Método HTTP | Endpoint completo | Descripción de la operación | Roles autorizados | Parámetros relevantes | Código HTTP de respuesta exitosa |
+|---|---|---|---|---|---|
+| `POST` | `/api/archivos/subir` | Guarda un adjunto, lo vincula a la consulta del paciente indicado y devuelve `fileName`. | `MEDICO` | **Multipart** (`multipart/form-data`) con `file` (binario), `consultaId` y `pacienteId` (campos de texto). Los tres son obligatorios. | `201` |
+| `GET` | `/api/archivos/descargar/{fileName}` | Descarga un archivo vinculado a una consulta. | `ADMIN`, `MEDICO` | **Ruta** con el `fileName` devuelto al subirlo, incluida la extensión. | `200` |
+| `DELETE` | `/api/archivos/{consultaId}/{fileName}` | Elimina el archivo y su vínculo con la consulta. | `MEDICO` activo y autor de la consulta | **Ruta** con `consultaId` y `fileName` (incluida la extensión). | `204` |
+
+Se aceptan PDF, JPEG y PNG, validados por su encabezado binario. El límite es de 5 MiB por archivo y 6 MiB por solicitud multipart.
+
+### Códigos HTTP
+
+| Código | Significado |
+|---|---|
+| `200` | Solicitud exitosa con contenido en la respuesta. |
+| `201` | Recurso creado. |
+| `204` | Operación exitosa sin cuerpo de respuesta. |
+| `400` | Solicitud con parámetros o datos inválidos. |
+| `401` | Credenciales de inicio de sesión inválidas, o autenticación ausente o inválida en una ruta protegida. |
+| `403` | Acceso denegado, por ejemplo, por falta de permisos o por una cuenta suspendida al iniciar sesión. |
+| `404` | Recurso no encontrado para la operación solicitada. |
+| `409` | Conflicto con el estado actual de los datos, por ejemplo, un traslape de citas o un correo ya registrado. |
+| `500` | Error interno del servidor, por ejemplo, un fallo al almacenar un adjunto. |
+
+### Ejemplo de petición autenticada
+
+El ejemplo lista las citas visibles para el rol asociado al token. Sustituye `TOKEN_FICTICIO` por el JWT devuelto al iniciar sesión.
+
+```bash
+curl --header 'Authorization: Bearer TOKEN_FICTICIO' \
+  'http://localhost:8080/api/citas'
+```
+
 ## Tecnologías
 
 | Capa | Tecnologías |
